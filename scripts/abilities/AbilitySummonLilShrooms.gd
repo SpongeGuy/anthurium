@@ -10,6 +10,8 @@ func initialize() -> void:
 	display_icon = d
 	
 	rng = RunRng.get_stream("entity")
+
+	cooldown = 3
 	
 ## actually execute the ability
 ## this is where custom logic for the ability will go

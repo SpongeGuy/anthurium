@@ -26,6 +26,11 @@ var _starvation_timer: float = 0.0
 
 var dying: bool = false
 
+## ultimate origin of whatever last damaged this entity
+## might be freed by the time this is checked, so check is_instance_valid()
+var last_damage_source: Entity = null
+var last_damage_cause: String = ""
+
 func _ready() -> void:
 	if hitbox:
 		hitbox.hit_received.connect(take_damage)
@@ -46,6 +51,8 @@ func _process_ichor_starving(delta: float) -> void:
 		_starvation_timer += delta
 	if _starvation_timer >= starvation_timer:
 		health -= starve_damage
+		last_damage_source = null
+		last_damage_cause = "Starvation"
 		_starvation_timer = 0.0
 		
 		if health <= 0 and not dying:
@@ -63,6 +70,8 @@ func take_damage(amount: float, source: Entity) -> void:
 	health -= amount
 	taken_damage.emit(amount, source)
 	health_changed.emit(health, max_health)
+
+	_remember_damage(source)
 		
 	if health <= 0 and not dying:
 		die(source)
@@ -77,11 +86,21 @@ func die(source: Entity) -> void:
 	dying = true
 	if death_effect:
 		death_effect.execute(entity)
-	if source and PlayerManager.is_entity_player(source) and show_points_on_death_effect:
+	var scorer: Entity = source.get_ultimate_origin() if is_instance_valid(source) else null
+	if scorer and PlayerManager.is_entity_player(scorer) and show_points_on_death_effect:
 		show_points_on_death_effect.execute(entity)
-	if source:
+	if scorer:
 		var current_points: float = entity.points
-		source.add_score(current_points)
-		entity.transfer_points(source)
+		scorer.add_score(current_points)
+		entity.transfer_points(scorer)
 	
 	entity.die_and_despawn()
+
+func _remember_damage(source: Entity) -> void:
+	if not is_instance_valid(source):
+		last_damage_cause = ""
+		last_damage_source = null
+		return
+	var root: Entity = source.get_ultimate_origin()
+	last_damage_source = root
+	last_damage_cause = root.display_name if root.display_name != "" else String(root.basename)

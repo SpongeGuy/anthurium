@@ -9,17 +9,20 @@ extends Resource
 ## an entry with several tags gets every matching multiplier applied.
 ## returns null when nothing has positive weight.
 func pick(rng: RandomNumberGenerator, escalation: float, tag_multipliers: Dictionary = {}) -> SpawnEntry:
-	var weights: PackedFloat32Array = PackedFloat32Array()
-	weights.resize(entries.size())
-	for i in entries.size():
-		var e: SpawnEntry = entries[i]
-		weights[i] = e.weight_at(escalation) * _tag_multiplier(e, tag_multipliers)
+	var weights: PackedFloat32Array = weights_at(escalation, tag_multipliers)
 
 	var index: int = WeightUtil.pick_index(rng, weights)
 	if index < 0:
 		return null
 	return entries[index]
 
+func weights_at(escalation: float, tag_multipliers: Dictionary = {}) -> PackedFloat32Array:
+	var weights: PackedFloat32Array = PackedFloat32Array()
+	weights.resize(entries.size())
+	for i in entries.size():
+		var e: SpawnEntry = entries[i]
+		weights[i] = e.weight_at(escalation) * _tag_multiplier(e, tag_multipliers)
+	return weights
 
 func _tag_multiplier(entry: SpawnEntry, tag_multipliers: Dictionary) -> float:
 	if tag_multipliers.is_empty():

@@ -15,20 +15,14 @@ var _ability_ui_open: Dictionary[int, bool] = {}
 var _panels: Dictionary[int, AbilityPanel] = {}
 
 
-var screen: UIScreen
-var c_selector: UICharacterSelector
+var ui_screen: UIScreen
+var ui_c_selector: UICharacterSelector
 var ui_canvas_layer: CanvasLayer
-var score_hud: UIPlayerScore
+var ui_score_hud: UIPlayerScore
+var ui_arcade_title: UIArcadeTitle
 
-## Named [PackedScene]s that can be instantiated as [UIStage]s via
-## [method add_stage].
-var ui_scenes: Dictionary[String, PackedScene] = {
-	"title": preload("uid://d1bn1no2fwcee"),
-	"floating_square_cutout": preload("uid://dd0xlhuktb0p2"),
-	"arcade_title": preload("uid://dwax5kri3bg24"),
-}
-## Currently instantiated stages, keyed by the name they were added under.
-var active_ui_scenes: Dictionary[String, UIStage] = {}
+var _results_popups: Dictionary[int, ResultsPopup] = {}
+
 
 var crt_shader: Shader = preload("uid://b7fav5cdhceky")
 var _crt_material: ShaderMaterial
@@ -44,7 +38,7 @@ var is_ready: bool = false
 
 ## Sets up the CRT shader material on the main viewport and starts listening
 ## for the player being set so the HUD can bind to it.
-func _ready() -> void:
+func initialize() -> void:
 	_crt_material = ShaderMaterial.new()
 	_crt_material.shader = crt_shader
 	var vp_tex := AppController.main_viewport.get_texture()
@@ -59,6 +53,7 @@ func _ready() -> void:
 	PlayerManager.player_bound.connect(_bind_player)
 	PlayerManager.player_unbound.connect(_unbind_player)
 	PlayerManager.menu_input.connect(_on_menu_input)
+	PlayerManager.name_entry_requested.connect(_on_name_entry_requested)
 	GameInterface.player_spawned.connect(_on_player_spawned)
 	GameInterface.run_started.connect(_on_run_started)
 
@@ -99,32 +94,6 @@ func set_crt_shader_mode(mode: CRT_SHADER_MODES) -> void:
 			_crt_material.set_shader_parameter("curve", 0.12)
 			_crt_material.set_shader_parameter("color_offset", -0.15)
 	
-	
-## Instantiates the [UIStage] registered under [param name] in
-## [member ui_scenes], adds it to [member ui_canvas_layer], and tracks it in
-## [member active_ui_scenes].
-func add_stage(name: String) -> UIStage:
-	Log.debug("Adding stage %s" % name)
-	var new_stage: UIStage = ui_scenes[name].instantiate() as UIStage
-	active_ui_scenes[name] = new_stage
-	ui_canvas_layer.add_child(new_stage)
-	return new_stage
-	
-## Frees and forgets the active stage registered under [param name]. No-op
-## if no such stage is active.
-func remove_stage(name: String) -> void:
-	if not active_ui_scenes.has(name):
-		return
-	active_ui_scenes[name].queue_free()
-	active_ui_scenes.erase(name)
-	
-func clear_stages() -> void:
-	for i in active_ui_scenes:
-		active_ui_scenes[i].queue_free()
-	active_ui_scenes.clear()
-	
-	
-	
 ## Locates [member hud], [member screen], and [member hand] under
 ## [param starting_point] by name. Emits [signal ui_ready] and sets
 ## [member is_ready] to [code]true[/code] only if all three are found.
@@ -134,8 +103,8 @@ func retrieve_references(starting_point: Node) -> void:
 		#Log.error("Could not find HUD element while retrieving!")
 		#return
 	
-	screen = starting_point.find_child("UI_SCREEN", true, false)
-	if not screen:
+	ui_screen = starting_point.find_child("UI_SCREEN", true, false)
+	if not ui_screen:
 		Log.error("Could not find screen element while retrieving!")
 		return
 		
@@ -144,14 +113,19 @@ func retrieve_references(starting_point: Node) -> void:
 		#Log.error("Could not find hand element while retrieving!")
 		#return
 	
-	c_selector = starting_point.find_child("UI_C_SELECT", true, false)
-	if not c_selector:
-		Log.error("Could not find c_selector element while retrieving!")
+	ui_c_selector = starting_point.find_child("UI_C_SELECT", true, false)
+	if not ui_c_selector:
+		Log.error("Could not find ui_c_selector element while retrieving!")
 		return
 	
-	score_hud = starting_point.find_child("UI_P_SCORE", true, false)
-	if not score_hud:
+	ui_score_hud = starting_point.find_child("UI_P_SCORE", true, false)
+	if not ui_score_hud:
 		Log.error("Could not find score hud element while retrieving!")
+		return
+
+	ui_arcade_title = starting_point.find_child("UI_A_TITLE", true, false)
+	if not ui_arcade_title:
+		Log.error("Could not find the title element while retrieing!")
 		return
 
 	is_ready = true
@@ -172,16 +146,23 @@ func _bind_player(slot: int, entity: Entity) -> void:
 	print("binding player")
 	PlayerOverlay.attach(entity, slot)
 	_get_panel(slot).bind_entity(entity)
-	if score_hud:
-		score_hud.bind(slot, entity)
+	if ui_score_hud:
+		ui_score_hud.bind(slot, entity)
 
 func _unbind_player(slot: int, _entity: Entity) -> void:
 	if _panels.has(slot):
 		_panels[slot].unbind()
-	if score_hud:
-		score_hud.unbind(slot)
+	if ui_score_hud:
+		ui_score_hud.unbind(slot)
 	
 func _on_menu_input(slot: int, action: StringName) -> void:
+	var popup: ResultsPopup = _results_popups.get(slot)
+	if is_instance_valid(popup):
+		if action == &"start":
+			popup.confirm()
+		else:
+			popup.handle_input(action)
+		return
 	_get_panel(slot).handle_input(action)
 
 
@@ -191,8 +172,24 @@ func _on_player_spawned(slot: int, _entity: Entity) -> void:
 	_get_panel(slot).peek(ABILITY_PANEL_PEEK_SECONDS)
 
 func _on_run_started() -> void:
-	if score_hud:
-		score_hud.reset_all()
+	if ui_score_hud:
+		ui_score_hud.reset_all()
+
+func _on_name_entry_requested(_slot: int, result: RunResult) -> void:
+	show_results_popup(result)
+
+func _on_results_dismissed(slot: int) -> void:
+	_results_popups.erase(slot)
+	PlayerManager.finish_name_entry(slot)
+
+
+func show_results_popup(result: RunResult) -> ResultsPopup:
+	var p: ResultsPopup = ResultsPopup.new()
+	p.setup(result)
+	p.dismissed.connect(_on_results_dismissed)
+	ui_canvas_layer.add_child(p)
+	_results_popups[result.slot] = p
+	return p
 
 	
 
@@ -201,17 +198,6 @@ func _on_run_started() -> void:
 # player binding
 # --------------------------
 
-	
-
-
-	
-
-
-
-
-			
-
-
 
 
 
@@ -219,13 +205,20 @@ func _on_run_started() -> void:
 func _on_slot_state_changed(slot: int, state: PlayerManager.SlotState) -> void:
 	if not is_ready:
 		return
+	# close popup if slot leaves NAME_ENTRY unexpectedly!!!!!!!!!!!!
+	var popup: ResultsPopup = _results_popups.get(slot)
+	if state != PlayerManager.SlotState.NAME_ENTRY and is_instance_valid(popup):
+		popup.dismiss()
+
+
 	var want_selector: bool = state == PlayerManager.SlotState.SELECTING
 	if want_selector != _selector_open.get(slot, false):
 		_selector_open[slot] = want_selector
 		if want_selector:
-			c_selector.show_selector(slot)
+			ui_c_selector.show_selector(slot)
 		else:
-			c_selector.hide_selector(slot)
+			ui_c_selector.hide_selector(slot)
+
 	var want_panel: bool = state == PlayerManager.SlotState.MANAGING
 	if want_panel != _ability_ui_open.get(slot, false):
 		_ability_ui_open[slot] = want_panel
@@ -236,13 +229,7 @@ func _on_slot_state_changed(slot: int, state: PlayerManager.SlotState) -> void:
 
 
 func _on_selector_navigated(slot: int, direction: int) -> void:
-	c_selector.cycle(slot, direction)
+	ui_c_selector.cycle(slot, direction)
 
 func _on_selection_confirm_requested(slot: int) -> void:
-	PlayerManager.confirm_selection(slot, c_selector.get_selected_id(slot))
-
-
-
-
-func show_game_over(results: Array[Dictionary], participant_count: int) -> void:
-	Log.info("Game over: %s" % [results]) # TODO: per-device score panels (WIP)
+	PlayerManager.confirm_selection(slot, ui_c_selector.get_selected_id(slot))

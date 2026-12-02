@@ -4,6 +4,7 @@ class_name GhostComponent extends Component
 @export var sprite: Sprite2D
 @export var ghost_resource: GhostResource 
 @export var damage_animation: DamageAnimationComponent
+@export var leave_effect: EntityEffect
 
 var exhausted: bool = false
 
@@ -31,6 +32,8 @@ func decrement_ghost_points(by: int) -> void:
 	if ghost_points <= 0:
 		ghost_points_exhausted.emit(entity)
 		exhausted = true
+		if leave_effect:
+			leave_effect.execute(entity)
 		await get_tree().create_timer(5).timeout
 		entity.die_and_despawn()
 	update_form()

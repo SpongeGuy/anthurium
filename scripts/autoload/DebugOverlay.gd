@@ -10,6 +10,7 @@ extends CanvasLayer
 ## Controls:
 ##   F8    - cycle height visualisation: OFF > ENTITIES > BOXES > ALL
 ##   F9    - toggle drawing of disabled (inactive) shapes
+##	 F10   - show spawn-table panel
 ##   F7    - toggle the entity inspector (hover + click-to-pin panels)
 ##   Hover - shows the entity's debug panel next to the mouse
 ##   Click - pins that entity's panel (anchored to the entity); click it again to
@@ -39,7 +40,7 @@ extends CanvasLayer
 enum Mode { OFF, ENTITIES, BOXES, ALL }
 
 ## Must match the factor in Entity._apply_z_offset (offset = -z * 4.0).
-const PX_PER_Z: float = 4.0
+const PX_PER_Z: float = Entity.PX_PER_Z
 
 const COL_ENTITY_GROUND := Color(0.4, 1.0, 0.4)
 const COL_ENTITY_AIR := Color(1.0, 0.9, 0.3)
@@ -57,6 +58,8 @@ const COL_PANEL_TEXT := Color(0.92, 0.92, 0.92)
 var cycle_key: Key = KEY_F8
 var inactive_key: Key = KEY_F9
 var info_key: Key = KEY_F7
+var spawn_key: Key = KEY_F10
+var ghost_key: Key = KEY_F11
 var overlay_layer: int = 128
 ## Screen pixels.
 var label_font_size: int = 14
@@ -71,6 +74,10 @@ var scale_override: float = 0.0
 var mode: Mode = Mode.OFF
 var show_inactive: bool = false
 var info_enabled: bool = true
+var show_spawns: bool = false
+var show_ghosts: bool = false
+## < 0 = follow the live director; otherwise preview at this escalation
+var spawn_esc_override: float = -1.0
 
 ## Window pixels per main-viewport pixel (e.g. 3.0 for 640x360 on a 1920x1080 window).
 var resolution_scale: float = 1.0
@@ -146,6 +153,16 @@ func _input(event: InputEvent) -> void:
 			show_inactive = not show_inactive
 		elif key.keycode == info_key:
 			info_enabled = not info_enabled
+		elif key.keycode == spawn_key:
+			show_spawns = not show_spawns
+		elif key.keycode == ghost_key:
+			show_ghosts = not show_ghosts
+		elif show_spawns and key.keycode == KEY_BRACKETRIGHT:
+			spawn_esc_override = _spawn_esc_base() + 0.5
+		elif show_spawns and key.keycode == KEY_BRACKETLEFT:
+			spawn_esc_override = maxf(_spawn_esc_base() - 0.5, 0.0)
+		elif show_spawns and key.keycode == KEY_BACKSLASH:
+			spawn_esc_override = -1.0
 		_c.queue_redraw()
 		return
 
@@ -192,7 +209,7 @@ func _process(_delta: float) -> void:
 		# don't double-draw hover on top of a pinned entity's panel
 		if e != null and not _pinned.has(e):
 			_hover = e
-	if mode != Mode.OFF or info_enabled:
+	if mode != Mode.OFF or info_enabled or show_spawns or show_ghosts:
 		_c.queue_redraw()
 
 
@@ -296,7 +313,7 @@ func _draw_panel(anchor: Vector2, lines: PackedStringArray, accent: Color) -> vo
 # ------------------------------------------------------------------------------
 
 func _draw_overlay() -> void:
-	if mode == Mode.OFF and not info_enabled:
+	if mode == Mode.OFF and not info_enabled and not show_spawns and not show_ghosts:
 		return
 	_update_mapping()
 	if mode == Mode.ENTITIES or mode == Mode.ALL:
@@ -313,6 +330,10 @@ func _draw_overlay() -> void:
 			_draw_interactions(hb)
 	if info_enabled:
 		_draw_info()
+	if show_spawns:
+		_draw_spawn_table()
+	if show_ghosts:
+		_draw_ghosts()
 	_draw_legend()
 
 
@@ -455,10 +476,12 @@ func _draw_interaction(hb: Hitbox, hu: Hurtbox) -> void:
 func _draw_legend() -> void:
 	var vp_size := _main_viewport().get_visible_rect().size
 	_label_at(Vector2(10.0, 8.0 + label_font_size),
-		"debug  height [%s]: %s   inactive [%s]: %s   inspector [%s]: %s   pinned: %d   viewport %dx%d x%.2f" % [
+		"debug  height [%s]: %s   inactive [%s]: %s   inspector [%s]: %s   spawns [%s]: %s   ghosts [%s]: %s   pinned: %d   viewport %dx%d x%.2f" % [
 			OS.get_keycode_string(cycle_key), Mode.keys()[mode],
 			OS.get_keycode_string(inactive_key), "on" if show_inactive else "off",
 			OS.get_keycode_string(info_key), "on" if info_enabled else "off",
+			OS.get_keycode_string(spawn_key), "on" if show_spawns else "off",
+			OS.get_keycode_string(ghost_key), "on" if show_ghosts else "off",
 			_pinned.size(), int(vp_size.x), int(vp_size.y), resolution_scale
 		], Color.WHITE)
 
@@ -662,3 +685,226 @@ func _centroid(pts: PackedVector2Array) -> Vector2:
 	for p in pts:
 		sum += p
 	return sum / maxf(1.0, float(pts.size()))
+
+# ----------------------------------------
+# spawns
+# ----------------------------------------
+
+func _spawn_esc_base() -> float:
+	if spawn_esc_override >= 0.0:
+		return spawn_esc_override
+	for d: SpawnDirector in GameInterface.spawn_directors.values():
+		return d.escalation()
+	return 0.0
+
+
+
+
+func _draw_spawn_table() -> void:
+	var fs: int = label_font_size
+	var line_h: float = _font.get_height(fs) + 3.0
+	var ascent: float = _font.get_ascent(fs)
+	var pad: float = 8.0
+	var gap: float = 14.0
+	var bar_w: float = 140.0
+	var pos: Vector2 = Vector2(10.0, 8.0 + fs * 2.5)
+
+	for id in GameInterface.spawn_directors:
+		var d: SpawnDirector = GameInterface.spawn_directors[id]
+		var live: float = d.escalation()
+		var previewing: bool = spawn_esc_override >= 0.0
+		var esc: float = spawn_esc_override if previewing else live
+		var table: SpawnTable = d.config.spawn_table
+		var weights: PackedFloat32Array = table.weights_at(esc, d.level.tag_weight_multipliers)
+
+		var total: float = 0.0
+		var top: float = 0.0
+		for w in weights:
+			total += w
+			top = maxf(top, w)
+		var order: Array[int] = []
+		for i in weights.size():
+			order.append(i)
+		order.sort_custom(func(a: int, b: int) -> bool: return weights[a] > weights[b])
+
+		# column layout
+		var name_w: float = _font.get_string_size("entity", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		for e in table.entries:
+			name_w = maxf(name_w, _font.get_string_size(String(e.entity_type), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		var weight_w: float = _font.get_string_size("weight", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pct_w: float = _font.get_string_size("100.0%", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var x_name: float = pos.x + pad
+		var x_weight: float = x_name + name_w + gap
+		var x_pct: float = x_weight + weight_w + gap
+		var x_bar: float = x_pct + pct_w + gap
+
+		var header: String = "spawns '%s'  esc %.2f%s   (live %.2f, %.0fs)   alive %d/%d" % [
+			id, esc, " [preview]" if previewing else "", live, d.elapsed, d.alive_count(), d.max_entities]
+		var header_w: float = _font.get_string_size(header, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var box_w: float = maxf(x_bar + bar_w - x_name, header_w) + pad * 2.0
+		var box_h: float = pad * 2.0 + line_h * (order.size() + 2)
+
+		_c.draw_rect(Rect2(pos, Vector2(box_w, box_h)), COL_PANEL_BG)
+		_c.draw_rect(Rect2(pos, Vector2(box_w, box_h)), COL_HOVER, false, line_width)
+
+		var row_top: float = pos.y + pad
+		_c.draw_string(_font, Vector2(x_name, row_top + ascent), header, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_PINNED)
+		row_top += line_h
+
+		# column titles + rule
+		_c.draw_string(_font, Vector2(x_name, row_top + ascent), "entity", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_IGNORED)
+		_c.draw_string(_font, Vector2(x_weight, row_top + ascent), "weight", HORIZONTAL_ALIGNMENT_RIGHT, weight_w, fs, COL_IGNORED)
+		_c.draw_string(_font, Vector2(x_pct, row_top + ascent), "share", HORIZONTAL_ALIGNMENT_RIGHT, pct_w, fs, COL_IGNORED)
+		_c.draw_string(_font, Vector2(x_bar, row_top + ascent), "relative to top", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_IGNORED)
+		_c.draw_line(Vector2(x_name, row_top + line_h - 1.0), Vector2(pos.x + box_w - pad, row_top + line_h - 1.0), Color(COL_IGNORED, 0.5), 1.0)
+		row_top += line_h
+
+		for i in order:
+			var share: float = weights[i] / total * 100.0 if total > 0.0 else 0.0
+			var col: Color = COL_PANEL_TEXT if weights[i] > 0.0 else Color(COL_IGNORED, 0.6)
+			var base: float = row_top + ascent
+			_c.draw_string(_font, Vector2(x_name, base), String(table.entries[i].entity_type), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			_c.draw_string(_font, Vector2(x_weight, base), "%.2f" % weights[i], HORIZONTAL_ALIGNMENT_RIGHT, weight_w, fs, col)
+			_c.draw_string(_font, Vector2(x_pct, base), "%.1f%%" % share, HORIZONTAL_ALIGNMENT_RIGHT, pct_w, fs, col)
+			var bar_rect: Rect2 = Rect2(Vector2(x_bar, row_top + 3.0), Vector2(bar_w, line_h - 6.0))
+			_c.draw_rect(bar_rect, Color(1, 1, 1, 0.08))
+			if top > 0.0 and weights[i] > 0.0:
+				bar_rect.size.x = bar_w * weights[i] / top
+				_c.draw_rect(bar_rect, COL_OK)
+			row_top += line_h
+
+		pos.y += box_h + 8.0
+	
+
+# ----------------------------------------
+# ghosts
+# ----------------------------------------
+
+func _find_ghost_quest() -> GhostQuest:
+	for q in GameInterface.quests:
+		if q is GhostQuest:
+			return q
+	return null
+
+
+func _draw_ghosts() -> void:
+	var quest: GhostQuest = _find_ghost_quest()
+	var rows: Array[Dictionary] = []
+	if quest == null:
+		rows.append({"text": "ghost quest: none on this board", "color": COL_IGNORED})
+		_draw_rows(rows)
+		return
+
+	var total: int = quest.total_ghost_points
+	var fired: bool = quest.calamity_fired()
+	var state: String
+	if quest.is_complete:
+		state = "COMPLETE (%s)" % str(Quest.QuestResult.find_key(quest.result))
+	elif quest.spawning_ghosts:
+		state = "SPAWNING"
+	elif fired:
+		state = "CALAMITY"
+	else:
+		state = "ACTIVE"
+	rows.append({"text": "ghost quest: %s" % state, "color": COL_PINNED})
+	rows.append({"text": "budget  total %d   unspent %d   sizes %s" % [
+		total, quest.unspent_ghost_points, str(quest.ghost_values.keys())]})
+
+	var share: float = float(quest.current_ghost_energy) / float(maxi(total, 1))
+	rows.append({
+		"text": "energy  %d / %d  (%.0f%%)   clears at <= %.0f%%" % [
+			quest.current_ghost_energy, total, share * 100.0, quest.ghost_quest_ratio * 100.0],
+		"bar": share, "mark": quest.ghost_quest_ratio,
+		"bar_color": COL_OK if share <= quest.ghost_quest_ratio else COL_HURTBOX})
+
+	var length: float = maxf(quest.ghost_calamity_timer_length, 0.001)
+	rows.append({
+		"text": "calamity  %.1fs / %.0fs%s" % [
+			quest.calamity_elapsed(), quest.ghost_calamity_timer_length,
+			"   (paused: still spawning)" if quest.spawning_ghosts else ""],
+		"bar": clampf(quest.calamity_elapsed() / length, 0.0, 1.0),
+		"bar_color": COL_BAD if fired else COL_ENTITY_AIR})
+
+
+
+	if not quest.budget_params.is_empty():
+		rows.append({"text": "budget inputs:", "color": COL_PINNED})
+		for p: Dictionary in quest.budget_params:
+			var v: Variant = p["value"]
+			var value_text: String = String.num(v, 2) if v is float else str(v)
+			rows.append({"text": "  %s  %s" % [p["label"], value_text]})
+
+	var alive: Array[Entity] = []
+	
+	for g in quest.ghosts:
+		if is_instance_valid(g):
+			alive.append(g)
+	var target_name: String = _name_of(quest.target_ghost) if is_instance_valid(quest.target_ghost) else "none"
+	rows.append({"text": "ghosts alive %d   target: %s" % [alive.size(), target_name]})
+
+	const MAX_LISTED: int = 8
+	for i in mini(alive.size(), MAX_LISTED):
+		var gc: GhostComponent = alive[i].get_component(GhostComponent)
+		if gc == null:
+			continue
+		var tags: String = ""
+		if alive[i] == quest.target_ghost:
+			tags += "  <- TARGET"
+		if gc.exhausted:
+			tags += "  (exhausted)"
+		rows.append({
+			"text": "  %s  %d pts%s" % [_name_of(alive[i]), gc.ghost_points, tags],
+			"color": COL_BAD if alive[i] == quest.target_ghost else COL_PANEL_TEXT})
+	if alive.size() > MAX_LISTED:
+		rows.append({"text": "  +%d more" % (alive.size() - MAX_LISTED), "color": COL_IGNORED})
+	_draw_rows(rows)
+
+	# world-space labels on each ghost
+	for g in alive:
+		var comp: GhostComponent = g.get_component(GhostComponent)
+		if comp == null:
+			continue
+		var is_target: bool = g == quest.target_ghost
+		var col: Color = COL_BAD if is_target else (COL_IGNORED if comp.exhausted else COL_HOVER)
+		if is_target:
+			_c.draw_arc(_to_screen(g.global_position), 8.0 * _world_px, 0.0, TAU, 20, col, line_width)
+		_label(g.global_position, "%d pts%s" % [comp.ghost_points, " TARGET" if is_target else ""], col)
+
+
+## Boxed rows, top-right. Row keys: text, color (optional), bar (0..1, optional), bar_color, mark (0..1 line on the bar).
+func _draw_rows(rows: Array[Dictionary]) -> void:
+	var fs: int = label_font_size
+	var line_h: float = _font.get_height(fs) + 3.0
+	var ascent: float = _font.get_ascent(fs)
+	var pad: float = 8.0
+	var gap: float = 12.0
+	var bar_w: float = 160.0
+
+	var text_w: float = 0.0
+	var has_bar: bool = false
+	for r: Dictionary in rows:
+		text_w = maxf(text_w, _font.get_string_size(r["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		has_bar = has_bar or r.has("bar")
+	var box: Vector2 = Vector2(
+		pad * 2.0 + text_w + (gap + bar_w if has_bar else 0.0),
+		pad * 2.0 + line_h * rows.size())
+	var screen: Vector2 = Vector2(get_viewport().get_visible_rect().size)
+	var pos: Vector2 = Vector2(screen.x - box.x - 10.0, 8.0 + fs * 2.5)
+
+	_c.draw_rect(Rect2(pos, box), COL_PANEL_BG)
+	_c.draw_rect(Rect2(pos, box), COL_HOVER, false, line_width)
+
+	var top: float = pos.y + pad
+	for r: Dictionary in rows:
+		_c.draw_string(_font, Vector2(pos.x + pad, top + ascent), r["text"],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, r.get("color", COL_PANEL_TEXT))
+		if r.has("bar"):
+			var rect: Rect2 = Rect2(Vector2(pos.x + pad + text_w + gap, top + 3.0), Vector2(bar_w, line_h - 6.0))
+			_c.draw_rect(rect, Color(1, 1, 1, 0.08))
+			var fill: Rect2 = rect
+			fill.size.x = bar_w * clampf(r["bar"], 0.0, 1.0)
+			_c.draw_rect(fill, r.get("bar_color", COL_OK))
+			if r.has("mark"):
+				var mx: float = rect.position.x + bar_w * clampf(r["mark"], 0.0, 1.0)
+				_c.draw_line(Vector2(mx, rect.position.y - 1.0), Vector2(mx, rect.end.y + 1.0), Color.WHITE, 1.5)
+		top += line_h

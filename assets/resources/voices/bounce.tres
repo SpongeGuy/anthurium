@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="VoiceProfile" format=3 uid="uid://dtinngusruwbv"]
+
+[ext_resource type="Script" uid="uid://bqktbxfbfrhkq" path="res://scripts/resources/BfxrVoiceProfile.gd" id="1_fyptf"]
+
+[resource]
+script = ExtResource("1_fyptf")
+master_volume = 0.459
+attack_time = 0.0010543443450158944
+sustain_time = 0.575
+sustain_punch = 0.652
+decay_time = 0.73
+frequency_start = 0.5036103683910401
+frequency_slide = -0.4181979054841092
+frequency_acceleration = 0.5556980324925053
+vibrato_depth = 0.2132389425265711
+vibrato_speed = 0.018681353
+pitch_jump_repeat_speed = 0.52745193
+pitch_jump_amount = -0.78846747
+pitch_jump_onset_percent = 0.13148227
+pitch_jump_2_amount = -0.534838
+pitch_jump_onset2_percent = 0.18995225
+overtones = 2.607215002936816e-05
+overtone_falloff = 0.24941201848316386
+square_duty = 0.5237315225601197
+duty_sweep = 0.026571712940970927
+flanger_offset = 0.003065045825997773
+flanger_sweep = 0.018945436440590293
+lp_filter_cutoff = 0.9555147776215587
+lp_filter_cutoff_sweep = -0.4848633544674211
+lp_filter_resonance = 0.38016424
+hp_filter_cutoff = 0.006729540508895999
+hp_filter_cutoff_sweep = -0.01496103639085947
+bit_crush = 0.6373422706021215
+bit_crush_sweep = -0.0008962890741258798
+metadata/_custom_type_script = "uid://bqktbxfbfrhkq"

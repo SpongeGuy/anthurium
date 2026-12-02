@@ -3,44 +3,92 @@
 [ext_resource type="Script" uid="uid://23ijowfbopw6" path="res://scripts/wave/new/SpawnEntry.gd" id="1_u7uy8"]
 [ext_resource type="Script" uid="uid://w74h2c448y16" path="res://scripts/wave/new/SpawnTable.gd" id="3_yc1eg"]
 
+[sub_resource type="Curve" id="Curve_c50um"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(26.10294, 0.41463417), -0.010243904, -0.010243904, 0, 0, Vector2(50, 0.31176478), 0.0, 0.0, 0, 0]
+point_count = 3
+
 [sub_resource type="Resource" id="Resource_4p43q"]
 script = ExtResource("1_u7uy8")
 entity_type = &"maw"
+curve = SubResource("Curve_c50um")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_e7nbi"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(31.12745, 0.3352942), 0.0, 0.0, 0, 0, Vector2(50, 0.35294122), 0.0, 0.0, 0, 0]
+point_count = 3
 
 [sub_resource type="Resource" id="Resource_8rlmo"]
 script = ExtResource("1_u7uy8")
 entity_type = &"splitshroom"
+curve = SubResource("Curve_e7nbi")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_hx72o"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0.10365856), 0.0, 0.0, 0, 0, Vector2(8.946078, 0.054878116), 0.0, 0.0, 0, 0, Vector2(27.941177, 0.25), 0.04114282, 0.04114282, 0, 0, Vector2(50, 0.3597561), -0.03692311, 0.0, 0, 0]
+point_count = 4
 
 [sub_resource type="Resource" id="Resource_2sts4"]
 script = ExtResource("1_u7uy8")
 entity_type = &"skippa"
+curve = SubResource("Curve_hx72o")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_7000d"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(3.1862745, 0.17073172), 0.0, 0.0, 0, 0, Vector2(7.1078434, 0.067073226), 0.0, 0.0, 0, 0, Vector2(50, 0.32317072), 0.0, 0.0, 0, 0]
+point_count = 4
 
 [sub_resource type="Resource" id="Resource_vuu5x"]
 script = ExtResource("1_u7uy8")
 entity_type = &"porcule"
+curve = SubResource("Curve_7000d")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_xeql6"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(10.171569, 0.10365856), 0.0, 0.0, 0, 0, Vector2(16.176472, 0.38414633), 0.0, 0.0, 0, 0, Vector2(50, 0.31707317), -0.010474976, 0.0, 0, 0]
+point_count = 4
 
 [sub_resource type="Resource" id="Resource_5n25l"]
 script = ExtResource("1_u7uy8")
 entity_type = &"bombo"
+curve = SubResource("Curve_xeql6")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_aig1k"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0.49390244), 0.0, 0.0, 0, 0, Vector2(0.85784316, 0.8109756), 0.0, 0.0, 0, 0, Vector2(50, 0.30487806), 0.0, 0.0, 0, 0]
+point_count = 3
 
 [sub_resource type="Resource" id="Resource_7lyeb"]
 script = ExtResource("1_u7uy8")
 entity_type = &"gnawlfy"
+curve = SubResource("Curve_aig1k")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_h1kig"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0.15853661), 0.0, 0.0, 0, 0, Vector2(3.1004906, 0.37195116), 0.0, 0.0, 0, 0, Vector2(7.2303925, 0.41463417), 0.0, 0.0, 0, 0, Vector2(12.254902, 0.23780489), 0.0, 0.0, 0, 0, Vector2(20.220589, 0.3963415), 0.0, 0.0, 0, 0, Vector2(27.69608, 0.23780489), 0.0, 0.0, 0, 0, Vector2(34.191177, 0.5121951), 0.0, 0.0, 0, 0, Vector2(38.97059, 0.18292683), 0.0, 0.0, 0, 0, Vector2(50, 0.2987805), 0.0, 0.0, 0, 0]
+point_count = 9
 
 [sub_resource type="Resource" id="Resource_irmgs"]
 script = ExtResource("1_u7uy8")
 entity_type = &"drooler"
+curve = SubResource("Curve_h1kig")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
+
+[sub_resource type="Curve" id="Curve_5dfxe"]
+_limits = [0.0, 1.0, 0.0, 50.0]
+_data = [Vector2(0, 0.20588243), 0.0, 0.0, 0, 0, Vector2(3.5539217, 0.14024395), 0.0, 0.0, 0, 0, Vector2(5, 0.34705883), 0.0, 0.0, 0, 0, Vector2(9.436275, 0.28048784), 0.0, 0.0, 0, 0, Vector2(12.990196, 0.12804878), 0.0, 0.0, 0, 0, Vector2(16.789215, 0.3109756), 0.0, 0.0, 0, 0, Vector2(21.200981, 0.10365856), 0.0, 0.0, 0, 0, Vector2(25.980392, 0.28048784), 0.0, 0.0, 0, 0, Vector2(32.230392, 0.14024395), 0.0, 0.0, 0, 0, Vector2(34.558826, 0.26829273), 0.0, 0.0, 0, 0, Vector2(39.338238, 0.28048784), 0.0, 0.0, 0, 0, Vector2(41.666668, 0.12195122), 0.0, 0.0, 0, 0, Vector2(44.485294, 0.20121956), 0.0, 0.0, 0, 0, Vector2(50, 0.28048784), 0.0, 0.0, 0, 0]
+point_count = 14
 
 [sub_resource type="Resource" id="Resource_ik1kk"]
 script = ExtResource("1_u7uy8")
 entity_type = &"ballboy"
+curve = SubResource("Curve_5dfxe")
 metadata/_custom_type_script = "uid://23ijowfbopw6"
 
 [resource]

@@ -60,7 +60,7 @@ func process(delta: float) -> void:
 
 
 func _queue_next_spawn() -> void:
-	_next_spawn_timer = _timing_rng.randi_range(config.batch_range.x, config.batch_range.y)
+	_next_spawn_timer = _timing_rng.randi_range(config.spawn_interval_range.x, config.spawn_interval_range.y)
 
 func _spawn_batch() -> void:
 	_prune()

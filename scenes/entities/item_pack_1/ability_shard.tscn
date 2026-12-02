@@ -17,7 +17,6 @@
 [ext_resource type="Resource" uid="uid://dcmh1dk3pf0es" path="res://assets/resources/abilities/shard_use.tres" id="12_73w5w"]
 [ext_resource type="Script" uid="uid://rhl072pc6k5q" path="res://scripts/components/HealthComponent.gd" id="15_eer0l"]
 [ext_resource type="Script" uid="uid://cfrmrclnx8ldt" path="res://scripts/components/IchorComponent.gd" id="18_r3st6"]
-[ext_resource type="Script" uid="uid://dqvhy2uty2seb" path="res://scripts/components/GlowComponent.gd" id="19_4txoy"]
 [ext_resource type="Script" uid="uid://bfeyy2elbrj4b" path="res://scripts/components/DamageAnimationComponent.gd" id="20_gbc8y"]
 [ext_resource type="Script" uid="uid://bkky2iu1meoku" path="res://scripts/components/JumpOnTimerComponent.gd" id="20_r3st6"]
 [ext_resource type="Script" uid="uid://c8cpsu4nblstq" path="res://scripts/components/DisappearInTimeComponent.gd" id="22_gbc8y"]
@@ -46,7 +45,7 @@ metadata/_custom_type_script = "uid://q8oievajpib8"
 
 [node name="AbilityShard" type="CharacterBody2D" unique_id=1223954931 node_paths=PackedStringArray("visual")]
 texture_filter = 1
-collision_layer = 2
+collision_layer = 4
 collision_mask = 3
 script = ExtResource("1_dgkf4")
 display_name = "Ability Shard"
@@ -141,11 +140,6 @@ script = ExtResource("22_mvwcn")
 effect = SubResource("Resource_emcra")
 metadata/_custom_type_script = "uid://dfj8s4mm1ck6t"
 
-[node name="CosmeticGlow" type="Node" parent="." unique_id=619304158 node_paths=PackedStringArray("sprite")]
-script = ExtResource("19_4txoy")
-sprite = NodePath("../Sprite2D")
-glow_width = 2.0
-
 [node name="JumpOnTimer" type="Node" parent="." unique_id=1794882641]
 script = ExtResource("20_r3st6")
 
@@ -155,4 +149,5 @@ metadata/_custom_type_script = "uid://c8cpsu4nblstq"
 
 [node name="AbilityDisplayComponent" type="Node" parent="." unique_id=285830696]
 script = ExtResource("24_73w5w")
+icon_offset = Vector2(0, -8)
 metadata/_custom_type_script = "uid://nwyvfjr3qm8n"

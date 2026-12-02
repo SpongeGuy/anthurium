@@ -15,6 +15,8 @@ var swipe_texture: Texture = preload("res://assets/textures/misc/swice.png")
 var swipe_sound: VoiceProfile = preload("res://assets/resources/voices/swipe.tres")
 
 func initialize() -> void:
+
+
 	locomotion = entity.get_component(LocomotionHandler)
 		
 

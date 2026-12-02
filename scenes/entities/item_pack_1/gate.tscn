@@ -2,11 +2,39 @@
 
 [ext_resource type="Script" uid="uid://8lowpdf5nvix" path="res://scripts/classes/Entity.gd" id="1_ua105"]
 [ext_resource type="Texture2D" uid="uid://cqnyny28borcn" path="res://assets/textures/characters/bestguys/gate.png" id="2_0nnkv"]
+[ext_resource type="Script" uid="uid://ddwyn6ohgrj2h" path="res://scripts/resources/entity_effect/EntityEffect.gd" id="2_euhn1"]
+[ext_resource type="Script" uid="uid://bwr5nnuoec6r2" path="res://scripts/resources/entity_effect/EntityEffectVoice.gd" id="3_ffu5n"]
 [ext_resource type="Script" uid="uid://cnaxik0pjumv5" path="res://scripts/components/IdleAlignComponent.gd" id="3_yei6x"]
+[ext_resource type="Resource" uid="uid://ddwdiv63q8smc" path="res://assets/resources/voices/gate_spawn_crunch.tres" id="4_cph2b"]
 [ext_resource type="Script" uid="uid://bm176fnqfiea6" path="res://scripts/components/PhysicsComponent.gd" id="4_wnur6"]
 [ext_resource type="Script" uid="uid://carvudot6oer3" path="res://scripts/components/SpriteAnimator.gd" id="5_felwl"]
+[ext_resource type="Resource" uid="uid://dlujd4b5qo5ck" path="res://assets/resources/voices/gate_spawn_hum.tres" id="5_siahf"]
+[ext_resource type="Resource" uid="uid://40st4xhgjgri" path="res://assets/resources/particle_profiles/anthur_rune_portal_explosion.tres" id="6_cph2b"]
+[ext_resource type="Script" uid="uid://qy3at433r6s0" path="res://scripts/resources/entity_effect/EntityEffectSequence.gd" id="6_rmoci"]
 [ext_resource type="Script" uid="uid://xakbsadm17jc" path="res://scripts/components/GateComponent.gd" id="6_searq"]
 [ext_resource type="Script" uid="uid://cym0ubd2tvsch" path="res://scripts/resources/SpriteAnimation.gd" id="7_felwl"]
+[ext_resource type="Script" uid="uid://dqgelxi8t408e" path="res://scripts/resources/entity_effect/EntityEffectParticle.gd" id="7_siahf"]
+
+[sub_resource type="Resource" id="Resource_ebjue"]
+script = ExtResource("3_ffu5n")
+voice = ExtResource("4_cph2b")
+metadata/_custom_type_script = "uid://bwr5nnuoec6r2"
+
+[sub_resource type="Resource" id="Resource_q0dn8"]
+script = ExtResource("3_ffu5n")
+voice = ExtResource("5_siahf")
+metadata/_custom_type_script = "uid://bwr5nnuoec6r2"
+
+[sub_resource type="Resource" id="Resource_euhn1"]
+script = ExtResource("7_siahf")
+particle_profile = ExtResource("6_cph2b")
+metadata/_custom_type_script = "uid://dqgelxi8t408e"
+
+[sub_resource type="Resource" id="Resource_4rvn5"]
+script = ExtResource("6_rmoci")
+parallel = true
+effects = Array[ExtResource("2_euhn1")]([SubResource("Resource_ebjue"), SubResource("Resource_q0dn8"), SubResource("Resource_euhn1")])
+metadata/_custom_type_script = "uid://qy3at433r6s0"
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gw2ls"]
 size = Vector2(14, 14)
@@ -23,6 +51,7 @@ texture_filter = 1
 script = ExtResource("1_ua105")
 display_name = "Gate"
 visual = NodePath("Sprite2D")
+spawn_effect = SubResource("Resource_4rvn5")
 metadata/_custom_type_script = "uid://8lowpdf5nvix"
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=745667078]
@@ -40,11 +69,14 @@ physics = NodePath("../PhysicsComponent")
 script = ExtResource("4_wnur6")
 metadata/_custom_type_script = "uid://bm176fnqfiea6"
 
-[node name="SpriteAnimator" type="Node" parent="." unique_id=1914553190 node_paths=PackedStringArray("sprite")]
-script = ExtResource("5_felwl")
-sprite = NodePath("../Sprite2D")
-default_animation = SubResource("Resource_olap2")
-
 [node name="GateComponent" type="Node" parent="." unique_id=166321317]
 script = ExtResource("6_searq")
 metadata/_custom_type_script = "uid://xakbsadm17jc"
+
+[node name="VFX" type="Node" parent="." unique_id=1935529624]
+process_mode = 3
+
+[node name="SpriteAnimator" type="Node" parent="VFX" unique_id=1914553190 node_paths=PackedStringArray("sprite")]
+script = ExtResource("5_felwl")
+sprite = NodePath("../../Sprite2D")
+default_animation = SubResource("Resource_olap2")

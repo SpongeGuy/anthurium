@@ -8,13 +8,13 @@ extends Node
 ##
 ## Joypads claim the lowest free slot as soon as they are plugged in (up to [constant MAX_PLAYERS];
 ## extra pads wait until a slot frees up).
-## The keyboard does NOT hold a slot by default. [PlayerManager] calls [method claim_keyboard] when the
-## keyboard join key is pressed, and [method release_slot] when that slot goes back to idle.
+## The keyboard does NOT hold a slot by default. [PlayerManager] calls [method claim_keyboard] on the first
+## key press and [method release_slot] after KEYBOARD_IDLE_TIMEOUT seconds of no input while slot is idle
  
 signal slot_connected(slot: int, device: int)
 signal slot_disconnected(slot: int)
  
-const MAX_PLAYERS: int = 2
+const MAX_PLAYERS: int = 4
 const KEYBOARD_DEVICE: int = -1
 const KEYBOARD_JOIN_ACTION: StringName = &"kb_join"
  
@@ -74,13 +74,14 @@ const KEYBOARD_KEYS: Dictionary = {
 var player_devices: Dictionary[int, int] = {}
 var _waiting_joypads: Array[int] = []
 
-
-
-func _ready() -> void:
+func initialize() -> void:
 	_build_keyboard_join_action()
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	for device in Input.get_connected_joypads():
 		_on_joy_changed(device, true)
+
+
+
 
 # ----------------------------------------------
 # queries

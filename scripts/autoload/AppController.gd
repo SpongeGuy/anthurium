@@ -10,8 +10,39 @@ var logo_voices: Array[VoiceProfile] = [
 ]
 
 
+# menu popups
+var popups: Array[PackedScene] = [
+		null,
+		load("uid://cta16awq8gc0c"), # Instructions.tscn
+		load("uid://cnc8rkqof4beg"), # DailyRecords.tscn
+	] # fill with MenuPopup scenes
+var popup_times: Array[float] = [
+		10,
+		15,
+		5,
+	] # seconds per entry, same index as popups
+var _popup_index: int = -1
+var _popup_display_timer: float = 0
+var _current_popup: MenuPopup
+var _advancing: bool = false
+var _carousel_epoch: int = 0 # bumped on reset so a stale await canot spawn into a new session
+
+# menu background world
+var menu_refresh_seconds: float = 65
+var menu_fade_time: float = 0.6
+## seconds the dead board lingers before the title bars and carousel come back
+var death_linger_seconds: float = 2
+## menu world presets: {"generator": LevelGenerator, "mode": GameInterface.LevelMode}
+var menu_boards: Array[Dictionary] = []
+var _last_menu_board: int = -1
+var _menu_timer: float = 0
+var _menu_board_ready: bool = false
+var _menu_refreshing: bool = false
+var _menu_epoch: int = 0 # bumped on every state change so a stale refresh can't clobber a newer state
+
+
 enum GameStatus { PLAYING, PAUSED }
-enum AppStatus { BOOT, MENU, GAME, GAMEOVER }
+enum AppStatus { BOOT, MENU, GAME }
 enum MenuStatus { WORLD_DEMO, SCORES }
 enum Controller { NONE, PLAYER, HAND, CAMERA, MENU_DEFAULT }
 enum GameMode { QUEST }
@@ -34,6 +65,7 @@ var camera_2d: Camera2D
 var camera_3d: Camera3D
 
 var fade_rect: ColorRect
+var _fade_tween: Tween
 
 var time: float = 0
 
@@ -58,6 +90,12 @@ func _ready() -> void:
 	BloomEventRegistry.scan_all()
 	AbilityRegistry.scan_all()
 	UiController.retrieve_references(main_viewport)
+
+	DeviceManager.initialize()
+	PlayerManager.initialize()
+	UiController.initialize()
+
+
 	PlayerManager.join_requested.connect(_on_join_requested)
 	PlayerManager.all_players_dead.connect(_on_all_players_dead)
 	
@@ -72,23 +110,22 @@ func _process(delta: float) -> void:
 		switch_app_state(AppStatus.MENU, true)
 		
 	_handle_control_inputs(delta)
-	
-	#if not app_state == AppStatus.BOOT:
-		#PlayerManager.control_selector(delta)
-		#PlayerManager.control_players(delta)
 		
 	if not app_state == AppStatus.BOOT:
 		PlayerManager.poll(delta)
+	_tick_popup_carousel(delta)
+	_tick_menu_world(delta)
+
 
 
 func _run_boot_sequence() -> void:
 	Log.info("Booting...")
 	Log.info("Welcome to Dreamland!")
-	UiController.screen.set_message("")
+	UiController.ui_screen.set_message("")
 	for i in range(logo_scenes.size()):
 		await _show_logo(logo_scenes[i], logo_voices[i], 2.5, 0.7, 0.4)
 	#await _fade(1.0, 0.6)
-	UiController.screen.set_bg_visible(false)
+	UiController.ui_screen.set_bg_visible(false)
 	
 	
 	switch_app_state(AppStatus.MENU)
@@ -114,12 +151,6 @@ func _initialize_world() -> void:
 	GameInterface.register_effects_container(container_2d)
 	
 
-func change_active_controller(controller: Controller) -> void:
-	active_controller = controller
-	match controller:
-		Controller.CAMERA:
-			CameraController.set_behavior_mode(CameraController.Behavior.TRACKING_PLAYER)
-		
 ## As of 2026-10-01, this function is really only used to control pausing the game.
 ## [member GameStatus.PAUSED] raises the UI bar to expose additional inventory information using [UiController] and pauses processes on the tree.[br]
 ## [member GameStatus.PLAYING] sets the UI bar to default position and unpauses the tree.[br]
@@ -131,16 +162,10 @@ func switch_game_state(status: GameStatus) -> void:
 	match status:
 		GameStatus.PAUSED:
 			_wait_for_ui()
-			change_active_controller(Controller.HAND)
 			get_tree().paused = true
-			#UiController.hud.set_state(UIHUD.State.ACTIVE)
-			#UiController.hand.switch_stages(UiController.hud)
 		GameStatus.PLAYING:
 			_wait_for_ui()
 			get_tree().paused = false
-			change_active_controller(Controller.PLAYER)
-			#UiController.hud.set_state(UIHUD.State.BAR)
-			#UiController.hand.go_invisible()
 	game_state_changed.emit(game_state)
 
 
@@ -153,51 +178,41 @@ func switch_menu_state(status: MenuStatus) -> void:
 ## [member AppStatus.BOOT] runs the boot sequence, which scans all the resource directories.[br]
 ## [member AppStatus.MENU] starts a new run without the player and summons the ui scenes
 func switch_app_state(status: AppStatus, forcing: bool = false) -> void:
+	var previous: AppStatus = app_state
 	app_state = status
 	world_ready = false
+	_menu_epoch += 1
+	_menu_refreshing = false
+	if status != AppStatus.MENU:
+		_menu_board_ready = false # world is about to be replaced by something
 	match status:
 		AppStatus.BOOT:
 			#UiController.hand.visible = false
 			_run_boot_sequence()
 			switch_game_mode(GameMode.QUEST)
 		AppStatus.MENU:
-			_initialize_world()
-			GameInterface.background_mode = true
-			GameInterface.start_new_run(randi_range(0, 9), randi())
+			if previous == AppStatus.GAME:
+				GameInterface.finish_run()
+				_menu_board_ready = true
+				_menu_timer = menu_refresh_seconds
+			# when in menu mode, _tick_menu_world() and _tick_popup_carousel() are actively ticking.
 			await _wait_for_ui()
-			CameraController.set_behavior_mode(CameraController.Behavior.CENTERED, 0.0, true)
-			UiController.clear_stages()
-			_fade(0, 1.6)
 			MusicController.load_layer_from_path(MusicController.Layer.MELODY, "uid://d0jg8nqdq5mfp")
 			MusicController.play(true)
-			#UiController.hud.set_state(UIHUD.State.INACTIVE)
-			change_active_controller(Controller.MENU_DEFAULT)
-			#UiController.hand.switch_stages(UiController.add_stage("title"))
-			UiController.add_stage("arcade_title")
+			UiController.ui_arcade_title.appear()
 		AppStatus.GAME:
-			GameInterface.background_mode = false
 			await _fade(1, 0.6)
-			UiController.clear_stages()
+			UiController.ui_arcade_title.disappear()
 			MusicController.stop()
 			_initialize_world()
 			CameraController.set_behavior_mode(CameraController.Behavior.CENTERED, 0.0, true)
 			GameInterface.start_new_run(0, randi(), GameInterface.LevelMode.ONBOARDING)
 			#GameInterface.start_debug_platform()
 			switch_game_state(GameStatus.PLAYING)
-			change_active_controller(Controller.PLAYER)
 			await _fade(0, 0.5)
 			world_ready = true
 			game_started.emit()
-		AppStatus.GAMEOVER:
-			GameInterface.finish_run()
-			GameInterface.background_mode = true
-			CameraController.set_behavior_mode(CameraController.Behavior.TRACKING_RANDOM, 5.0)
-			#UiController.hud.set_state(UIHUD.State.INACTIVE)
-			change_active_controller(Controller.NONE)
-			#UiController.hand.visible = false
-			UiController.show_game_over(PlayerManager.run_results, PlayerManager.get_participant_count())
-	
-	
+			
 
 
 func switch_game_mode(to: GameMode) -> void:
@@ -206,6 +221,9 @@ func switch_game_mode(to: GameMode) -> void:
 			GameInterface.active_level_gen = load("uid://bmt0fkah08ra7") # default_level_generator.tres
 			GameInterface.active_spawn_cfg = load("uid://ber8fdp8shydu") # default_spawn_director_config.tres
 			GameInterface.onboarding_level_gen = load("uid://bup4e47vf67r7") # onboarding_level_generator.tres
+			menu_boards = [
+				{"generator": load("uid://bmt0fkah08ra7"), "mode": GameInterface.LevelMode.QUEST},
+				]
 
 func toggle_pause() -> void:
 	if game_state == GameStatus.PLAYING:
@@ -257,9 +275,19 @@ func _on_join_requested(slot: int, entity_id: StringName) -> void:
 		await game_started # another player already triggered the switch
 	await GameInterface.spawn_player(slot, entity_id)
 	
-func _on_all_players_dead(_results: Array[Dictionary]) -> void:
-	if app_state == AppStatus.GAME:
-		switch_app_state(AppStatus.GAMEOVER)
+func _on_all_players_dead(_results: Array[RunResult]) -> void:
+	if app_state != AppStatus.GAME:
+		return
+	var epoch: int = _menu_epoch
+	if death_linger_seconds > 0.0:
+		await get_tree().create_timer(death_linger_seconds).timeout
+	# the app changed state, or a late joiner is playing on this board, while we lingered
+	if epoch != _menu_epoch or app_state != AppStatus.GAME or _anyone_playing():
+		return
+	switch_app_state(AppStatus.MENU)
+
+func _anyone_playing() -> bool:
+	return PlayerManager.slot_states.values().any(func(s: PlayerManager.SlotState) -> bool: return s == PlayerManager.SlotState.PLAYING or s == PlayerManager.SlotState.MANAGING)
 	
 func _wait_for_ui() -> void:
 	if not UiController.is_ready:
@@ -288,10 +316,11 @@ func _show_logo(scene: PackedScene, voice: VoiceProfile = null, hold_time: float
 	logo.queue_free()
 		
 func _fade(target_alpha: float, duration: float) -> void:
-	var tween: Tween = create_tween()
-	tween.tween_property(fade_rect, "modulate:a", target_alpha, duration)
-	await tween.finished
-
+	if _fade_tween and _fade_tween.is_valid():
+		_fade_tween.kill() # newer fade supersedes the old one
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(fade_rect, "modulate:a", target_alpha, duration)
+	await _fade_tween.finished
 
 func _handle_control_inputs(delta: float) -> void:
 	match active_controller:
@@ -320,3 +349,93 @@ func _retrieve_references() -> void:
 	logo_canvas_layer = root.find_child("Logo_Layer", true, false)
 	if logo_canvas_layer:
 		logo_canvas_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+
+# ------------------------------------- popup carousel ---------------------------------------------
+
+func _tick_popup_carousel(delta: float) -> void:
+	if app_state != AppStatus.MENU:
+		if _popup_index != -1:
+			_reset_popup_carousel()
+		return
+	if popups.is_empty():
+		return
+	if _popup_index == -1:
+		_advance_popup()
+		return
+	_popup_display_timer -= delta
+	if _popup_display_timer <= 0:
+		_advance_popup()
+	
+func _advance_popup() -> void:
+	if _advancing:
+		return
+	_advancing = true
+	var epoch: int = _carousel_epoch
+
+	var old: MenuPopup = _current_popup
+	_current_popup = null
+	if is_instance_valid(old):
+		old.exit()
+		await old.tree_exited
+	
+	# the app left MENU (or carousel was reset) while old popup was exiting
+	if epoch != _carousel_epoch:
+		_advancing = false
+		return
+
+	_popup_index = (_popup_index + 1) % popups.size()
+	_popup_display_timer = popup_times[_popup_index] if _popup_index < popup_times.size() else 5.0
+	_advancing = false
+
+	var scene: PackedScene = popups[_popup_index]
+	if scene == null:
+		return # this is blank slot, dont make anything
+	_current_popup = scene.instantiate()
+	ui_canvas_layer.add_child(_current_popup)
+	_current_popup.enter()
+
+func _reset_popup_carousel() -> void:
+	if is_instance_valid(_current_popup):
+		_current_popup.queue_free() # skip exit animation
+	_current_popup = null
+	_popup_index = -1
+
+# ----------------------------------- menu world change --------------------------------------
+
+func _tick_menu_world(delta: float) -> void:
+	if app_state != AppStatus.MENU or _menu_refreshing:
+		return
+	if _menu_board_ready:
+		if PlayerManager.slot_states.values().has(PlayerManager.SlotState.SELECTING):
+			return # dont black out screen under an open character selector
+		_menu_timer -= delta
+		if _menu_timer > 0:
+			return
+	_refresh_menu_world()
+
+func _refresh_menu_world() -> void:
+	_menu_refreshing = true
+	var epoch: int = _menu_epoch
+	await _wait_for_ui()
+	# if fade_rect.modulate.a < 1.0:
+	# 	await _fade(1, menu_fade_time)
+	if epoch != _menu_epoch:
+		return # app moved on (e.g. a player joined) while fading out
+	if not is_instance_valid(world_2d):
+		_initialize_world()
+	var preset: Dictionary = _pick_menu_board()
+	GameInterface.start_new_run(randi_range(1, 50), randi(), preset.mode, preset.generator)
+	CameraController.set_behavior_mode(CameraController.Behavior.CENTERED, 0, true)
+	_menu_board_ready = true
+	_menu_timer = menu_refresh_seconds
+	_menu_refreshing = false
+	# _fade(0, menu_fade_time * 2.0)
+
+func _pick_menu_board() -> Dictionary:
+	if menu_boards.is_empty():
+		return {"generator": null, "mode": GameInterface.LevelMode.QUEST} # this is translated in GameInterface as a normal quest generator
+	var i: int = randi_range(0, menu_boards.size() -1)
+	if menu_boards.size() > 1 and i == _last_menu_board:
+		i = (i + 1 + randi_range(0, menu_boards.size() - 2)) % menu_boards.size()
+	_last_menu_board = i
+	return menu_boards[i]

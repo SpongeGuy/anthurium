@@ -33,7 +33,7 @@ shape = SubResource("RectangleShape2D_emcra")
 script = ExtResource("4_yywgl")
 interactable = NodePath("../Interactable")
 ability_display = NodePath("../AbilityDisplayComponent")
-ability_id = &"simple_melee"
+ability_id = &"water_bomb"
 metadata/_custom_type_script = "uid://cli1wmempp60g"
 
 [node name="AbilityDisplayComponent" type="Node" parent="." unique_id=90167982]

@@ -8,10 +8,30 @@
 script = ExtResource("1_4fiyg")
 name = &"animate"
 frames = 52
+speed = 5.0
+speed_max = 15.0
+start_frame_max = 51
 metadata/_custom_type_script = "uid://cym0ubd2tvsch"
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_7qxxa"]
+lifetime_randomness = 1.0
+velocity_pivot = Vector3(0, 1, 0)
+direction = Vector3(0, 0, 0)
+spread = 180.0
+initial_velocity_min = 164.7
+initial_velocity_max = 247.04999
+gravity = Vector3(0, 0, 0)
+linear_accel_min = -200.0
+linear_accel_max = -157.65
+hue_variation_min = -1.0
+hue_variation_max = 0.99999994
 
 [resource]
 script = ExtResource("1_x6l23")
 texture = ExtResource("3_cdqht")
+lifetime = 5.0
+explosiveness = 1.0
+process_material = SubResource("ParticleProcessMaterial_7qxxa")
 animation = SubResource("Resource_8nepv")
+h_frames = 52
 metadata/_custom_type_script = "uid://mcpcxayympjv"

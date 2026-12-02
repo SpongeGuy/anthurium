@@ -25,6 +25,7 @@ func instantiate(entity: Entity, brain: Brain) -> BrainState:
 	return super(entity, brain)
 
 # set state's values to the exported values here
+
 func _configure(state: BrainState) -> void:
 	state.min_wander_radius = min_wander_radius
 	state.max_wander_radius = max_wander_radius

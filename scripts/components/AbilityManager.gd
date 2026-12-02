@@ -18,6 +18,9 @@ signal ability_unregistered(slot: int)
 
 signal ability_cast_successfully(slot: int)
 
+## a cast was refused because that ability is on cooldown
+signal ability_blocked_by_cooldown(slot: int, ability: Ability)
+
 @export var drop_abilities_on_death: bool = true
 @export var ability_drop_multiplier: float = 0.1
 
@@ -74,7 +77,7 @@ func _on_death() -> void:
 		if not abilities.get(i):
 			continue
 		var rng: RandomNumberGenerator = RunRng.get_stream("loot")
-		if rng.randf() < ability_drop_multiplier:
+		if rng.randf() < ability_drop_multiplier and not entity.was_spawned_by_entity:
 			drop_to_shard(i, entity.global_position)
 
 
@@ -114,6 +117,9 @@ func extract_ability(slot: int) -> Ability:
 	var cb: Callable = _on_ability_finished.bind(ability)
 	if ability.finished.is_connected(cb):
 		ability.finished.disconnect(cb)
+	var cb_blocked: Callable = _on_ability_blocked.bind(ability)
+	if ability.blocked_by_cooldown.is_connected(cb_blocked):
+		ability.blocked_by_cooldown.disconnect(cb_blocked)
 	ability.clean_up()
 	ability_unregistered.emit(slot)
 	return ability
@@ -202,7 +208,8 @@ func _initialize_ability(ability: Ability, slot: int) -> void:
 	ability.slot = slot
 	ability.initialize()
 	abilities[slot] = ability
-	ability.finished.connect(_on_ability_finished.bind(slot))
+	ability.finished.connect(_on_ability_finished.bind(ability))
+	ability.blocked_by_cooldown.connect(_on_ability_blocked.bind(ability))
 	ability_registered.emit(slot, ability)
 	
 func _register_ability_to_first_slot(ability: Ability) -> void:
@@ -220,3 +227,6 @@ func _emit_slot_changed(slot: int, ability: Ability) -> void:
 
 func _on_ability_finished(ability: Ability) -> void:
 	ability_cast_successfully.emit(ability.slot)
+
+func _on_ability_blocked(ability: Ability) -> void:
+	ability_blocked_by_cooldown.emit(ability.slot, ability)

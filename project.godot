@@ -47,6 +47,7 @@ CollisionResolutionTracker="*uid://dauakwttssnwo"
 DebugOverlay="*uid://bjcltnmlky4ve"
 DeviceManager="*uid://bokfjyxh26vgt"
 AbilityRegistry="*uid://vxvtgfa2j1gm"
+Leaderboard="*uid://cs8414j8q4p1y"
 
 [display]
 

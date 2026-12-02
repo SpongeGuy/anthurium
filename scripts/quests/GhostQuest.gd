@@ -12,6 +12,22 @@ class_name GhostQuest extends Quest
 # the algorithm will always try to spawn in a ghost with the highest amount of points.
 # after the calamity timer elapses, all ghosts will become aggressive.
 
+# ------------ PACING -----------------------
+var expected_points_per_second: float = 1.5 ## ghost points a player is expected to clear per second of fighting
+var base_clear_seconds: float = 14.0 ## target seconds to clear a board (base + per_level * level)
+var clear_seconds_per_level: float = 1.0
+var tile_size_influence: float = 0.25 ## 0 = board size ignored; 1 = budget scales fully with ground tiles
+var reference_tiles: float = 400.0
+var calamity_slack: float = 2.5 ## calamity arrives this many times later than the target clear time
+
+
+var _calamity_fired: bool = false
+var _elapsed: float = 0.0
+
+
+var budget_params: Array[Dictionary] = []
+
+
 ## set when the quest is reset. allocated budget
 var total_ghost_points: int = 0
 ## part of the budget not yet turned into ghosts
@@ -62,9 +78,36 @@ func start(ctx: Dictionary) -> void:
 	var level_value: int = ctx.level_value
 	# ghost_calamity_timer_length = ctx.get(ghost_calamity_timer_length)
 
-	var multiplier: float = max(0.05, level_value * 0.15)
-	total_ghost_points = max(10, multiplier * ground_tile_count)
+	var clear_seconds: float = base_clear_seconds + clear_seconds_per_level * level_value
+	var size_scale: float = clampf(lerpf(1.0, ground_tile_count / reference_tiles, tile_size_influence), 0.6, 1.6)
+	var needed: float = expected_points_per_second * clear_seconds * size_scale
+
+	# only (1 - ratio) of the budget has to be killed so inflate budget to match
+	total_ghost_points = maxi(10, roundi(needed / (1 - ghost_quest_ratio)))
+	ghost_calamity_timer_length = clear_seconds * calamity_slack
+
 	unspent_ghost_points = total_ghost_points
+
+
+
+	# budget_params = [
+	# 	{"label": "level value", "value": level_value},
+	# 	{"label": "ground tiles", "value": ground_tile_count},
+	# 	{"label": "base clear seconds", "value": base_clear_seconds},
+	# 	{"label": "clear seconds / level", "value": clear_seconds_per_level},
+	# 	{"label": "=> target clear seconds", "value": clear_seconds},
+	# 	{"label": "reference tiles", "value": reference_tiles},
+	# 	{"label": "tile size influence", "value": tile_size_influence},
+	# 	{"label": "=> size scale", "value": size_scale},
+	# 	{"label": "expected points / sec", "value": expected_points_per_second},
+	# 	{"label": "=> points to clear", "value": needed},
+	# 	{"label": "quest ratio (left over)", "value": ghost_quest_ratio},
+	# 	{"label": "=> total budget", "value": total_ghost_points},
+	# 	{"label": "calamity slack", "value": calamity_slack},
+	# 	{"label": "=> calamity at (s)", "value": ghost_calamity_timer_length},
+	# 	]
+
+
 	if ghosts.size() > 0:
 		for g in ghosts:
 			g.queue_free()
@@ -85,6 +128,8 @@ func start(ctx: Dictionary) -> void:
 func tick(delta: float) -> void:
 	if is_complete:
 		return
+
+	_elapsed += delta
 	
 	# spawn ghosts until we've run out of points in current_ghost_points.
 	# in reset_ghost_quest, current_ghost_points is set to total_ghost_points.
@@ -101,7 +146,8 @@ func tick(delta: float) -> void:
 	_ghost_calamity_timer += delta
 	
 	# GHOST CALAMITY
-	if _ghost_calamity_timer >= ghost_calamity_timer_length:
+	if not _calamity_fired and _ghost_calamity_timer >= ghost_calamity_timer_length:
+		_calamity_fired = true
 		# change all the behavior of the ghosts to be aggressive
 		EventBus.ghost_calamity_triggered.emit()
 
@@ -189,3 +235,11 @@ func _on_entity_death(entity: Entity) -> void:
 		return
 	var ghost_component: GhostComponent = target_ghost.get_component(GhostComponent)
 	ghost_component.decrement_ghost_points(entity.ghost_value)
+
+
+func calamity_elapsed() -> float:
+	return _ghost_calamity_timer
+
+func calamity_fired() -> bool:
+	return _ghost_calamity_timer >= ghost_calamity_timer_length
+

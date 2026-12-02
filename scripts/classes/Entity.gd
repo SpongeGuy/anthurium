@@ -14,6 +14,8 @@ enum VisibleStateFlag {
 }
 
 
+## screen pixels per z unit (Debugoverlay reads this)
+const PX_PER_Z: float = 4.0
 
 signal entity_initialized
 signal died
@@ -26,6 +28,7 @@ signal expired
 @export var visual: Sprite2D
 @export var archetype: CreatureArchetype
 
+
 ## See [method SpatialUtil.z_ranges_overlap], [PhysicsComponent], and [Hitbox]/[Hurtbox]
 @export var height: float = 1.0
 ## This entity's mass. Used by [PhysicsComponent] for collision response,
@@ -36,6 +39,8 @@ signal expired
 @export var show_in_debug: bool = true
 
 var visible_state_flag: int = 0
+
+
 
 ## The filename of the scene this entity was instantiated from, without extension.
 ## Useful for identifying entity types at runtime without hardcoding class names.
@@ -137,6 +142,14 @@ var flower_combo_timer: float = 1.5
 var flower_combo_multiplier: int = 1
 
 
+@export_category("Special")
+
+@export var disable_brain: bool = false
+@export var disable_locomotion: bool = false
+@export var disable_physics: bool = false
+@export var disable_processing: bool = false
+
+
 # --------------------------------------------------------------------------------
 # callbacks
 # --------------------------------------------------------------------------------
@@ -206,7 +219,20 @@ func initialize() -> void:
 	_register_components(self)
 	is_initialized = true
 	entity_initialized.emit()
+
+	if disable_brain:
+		disable_component(Brain)
+	if disable_physics:
+		disable_component(PhysicsComponent)
+	if disable_locomotion:
+		disable_component(LocomotionHandler)
+	if disable_processing:
+		process_mode = PROCESS_MODE_DISABLED
 	
+func disable_component(type: Script) -> void:
+	var c = get_component(type)
+	if is_instance_valid(c):
+		c.process_mode = PROCESS_MODE_DISABLED
 
 func _register_components(node: Node) -> void:
 	for child in node.get_children():
@@ -379,13 +405,15 @@ func resolve_visibility(cell: CellData) -> void:
 func set_origin(entity: Entity) -> void:
 	origin = entity
 
-func get_ultimate_origin(entity: Entity) -> Entity:
-	if not origin:
-		return self
-	if origin.origin == self:
-		return origin
-	else:
-		return get_ultimate_origin(origin)
+## follows [member origin] up the chain (projectile > shooter > summoner > whatever)
+## and the root entity, returns self if this entity has no origiun
+func get_ultimate_origin() -> Entity:
+	var e: Entity = self
+	var guard: int = 0
+	while is_instance_valid(e.origin) and guard < 16:
+		e = e.origin
+		guard += 1
+	return e
 		
 # -------------------------------------------------------------------
 # friends
@@ -454,7 +482,7 @@ func _apply_z_offset() -> void:
 	if absf(z - _last_broadcast_z) < 0.01:
 		return
 	
-	var offset: float = min(0.0, -z * 4.0)
+	var offset: float = min(0.0, -z * PX_PER_Z)
 	if visual:
 		visual.offset.y = offset
 	for node in _z_tracked_nodes.keys():

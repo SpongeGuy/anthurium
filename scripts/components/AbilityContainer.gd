@@ -19,17 +19,15 @@ func add_ability(ability: Ability) -> void:
 	else:
 		add_child(ability)
 	populate_abilities()
-	# ability_icon_visual.texture = ability.display_icon
 	var d: AbilityDisplayComponent = entity.get_component(AbilityDisplayComponent)
-	if d and ability.id != &"":
-		d.set_ability(ability.id)
-	
+	if d:
+		d.set_from_ability(ability)
 	
 func populate_abilities() -> void:
 	abilities = [null, null, null, null]
 	var index: int = 0
 	for ability in get_children():
-		if index > 4:
+		if index >= 4:
 			return
 		if ability is Ability:
 			abilities[index] = ability

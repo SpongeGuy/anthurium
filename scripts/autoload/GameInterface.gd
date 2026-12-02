@@ -31,15 +31,19 @@ var next_level_mode: LevelMode = LevelMode.QUEST
 
 
 
+
 var active_spawn_cfg: SpawnDirectorConfig
 var active_level_gen: LevelGenerator
 var onboarding_level_gen: LevelGenerator
 var spawn_directors: Dictionary[StringName, SpawnDirector] = {}
 
+## generator for the next board only; set by start_new_runs [param generator], then cleared
+var _forced_level_gen: LevelGenerator = null
+
 var current_level: int = 0
+var run_seed: int = 0
 var time: float = 0.0
 var run_active: bool = false
-var background_mode: bool = true
 var process_paused: bool = true
  
 ## Where spawn/warp sprites are parented. Registered by AppController when the world is built.
@@ -54,7 +58,8 @@ var _gate_spawned: bool = false
 
 
 
-
+func _ready() -> void:
+	PlayerManager.result_builder = _build_result
 
 
 
@@ -70,13 +75,19 @@ func _process(delta: float) -> void:
 func register_effects_container(node: Node) -> void:
 	effects_container = node
 
+func _build_result(r: RunResult) -> void:
+	r.level = current_level
+	r.time = time
+	r.run_seed = run_seed
+
 # ----------------------------------------------
 # runs and levels
 # ----------------------------------------------
  
 ## A "run" is a sequence of levels that play one after another.
 ## Needs [member active_level_gen] and [member active_spawn_cfg] (set by AppController.switch_game_mode).
-func start_new_run(at_level: int, seed_value: int, first_mode: LevelMode = LevelMode.QUEST) -> void:
+## [param generator] if given, builds the first board instead of the mode's usual generator
+func start_new_run(at_level: int, seed_value: int, first_mode: LevelMode = LevelMode.QUEST, generator: LevelGenerator = null) -> void:
 	if run_active:
 		finish_run()
 	run_active = true
@@ -85,14 +96,16 @@ func start_new_run(at_level: int, seed_value: int, first_mode: LevelMode = Level
 
 	next_level_mode = first_mode
 
+	run_seed = seed_value
 	PlayerManager.reset_run_records()
 	RunRng.start_run(seed_value)
 	run_started.emit()
 	if not EventBus.gate_activated.is_connected(_on_gate_activated):
 		EventBus.gate_activated.connect(_on_gate_activated)
 	
+	_forced_level_gen = generator
 	continue_with_new_board()
-
+	_forced_level_gen = null
 
 func continue_with_new_board() -> void:
 	clear_quests()
@@ -130,14 +143,13 @@ func start_level(value: int, mode: LevelMode) -> void:
  
  
 	# -------- level generator -------------
-
-	var gen: LevelGenerator
-	match mode:
-		LevelMode.ONBOARDING:
-			gen = onboarding_level_gen
-		_:
-			gen = active_level_gen
-	
+	var gen: LevelGenerator = _forced_level_gen
+	if gen == null:
+		match mode:
+			LevelMode.ONBOARDING:
+				gen = onboarding_level_gen
+			_:
+				gen = active_level_gen
 	if not gen:
 		Log.error("Game mode not set properly! See AppController to fix issue; generator must be set there.", true)
 		return
@@ -182,6 +194,7 @@ func _teardown_current_level() -> void:
 	for q in quests:
 		q.shutdown()
 	quests.clear()
+	ParticleManager.clear_all_particles()
 	EntityManager.destroy_all_entities()
  
 func _create_new_spawn_director(id: StringName, l_def: LevelDefinition, l_value: int, n_ground_tiles: int) -> void:

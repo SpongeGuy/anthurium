@@ -1,16 +1,19 @@
 [gd_resource type="Resource" script_class="VoiceProfile" format=3 uid="uid://b4rjevo4wsrmo"]
 
-[ext_resource type="Script" uid="uid://bqktbxfbfrhkq" path="res://scripts/resources/BfxrVoiceProfile.gd" id="1_yxs5w"]
+[ext_resource type="Script" uid="uid://bqktbxfbfrhkq" path="res://scripts/resources/BfxrVoiceProfile.gd" id="1_ksbmv"]
 
 [resource]
-script = ExtResource("1_yxs5w")
+script = ExtResource("1_ksbmv")
 master_volume = 0.497
 wave_type = 7
-attack_time = 0.4604889447591368
-sustain_time = 0.29929636097751194
+attack_time = 0.45
+attack_time_variance = 0.135
+sustain_time = 0.234
 sustain_punch = 0.5945448139775387
-decay_time = 0.71094406
+decay_time = 0.676
+decay_time_variance = 0.14
 frequency_start = 0.2055164382254465
+frequency_start_variance = 0.045
 frequency_slide = -0.07169673831731806
 frequency_acceleration = 0.00064539585381186
 vibrato_depth = 0.47226082039528977
@@ -27,7 +30,6 @@ overtones = 0.04810975161533576
 overtone_falloff = 0.27241320542174563
 square_duty = 0.3194721677899361
 duty_sweep = -0.0987110711820578
-repeat_speed = 0.18445833
 flanger_offset = 0.6133662259247575
 flanger_sweep = 0.7281328436348206
 lp_filter_cutoff = 0.9632644140504832

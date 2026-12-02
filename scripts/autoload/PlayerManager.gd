@@ -18,8 +18,9 @@ extends Node
 ##   SELECTING character selector is open (left/right cycle, start confirms, select cancels)
 ##   PLAYING   slot has (or is about to get) an entity; start opens the ability UI
 ##   MANAGING  ability UI is open for this slot; the entity is frozen, inputs go to the UI; start closes it
+##   NAME_ENTRY THE LPAYER has died with a high score and is now typing their name. input goes to the results popup
 
-enum SlotState{ EMPTY, IDLE, SELECTING, PLAYING, MANAGING }
+enum SlotState{ EMPTY, IDLE, SELECTING, PLAYING, MANAGING, NAME_ENTRY}
 
 class PlayerSlot:
 	var entity: Entity
@@ -34,7 +35,10 @@ signal slot_state_changed(slot: int, state: SlotState)
 ## An entity became controlled by [param slot] / stopped being controlled by it.
 signal player_bound(slot: int, entity: Entity)
 signal player_unbound(slot: int, entity: Entity)
-signal player_died(slot: int, entity: Entity)
+signal player_died(slot: int, entity: Entity, result: RunResult)
+## [param slot] died with a leaderboard-worthy score, ui should show a name entry hud
+## and call [method finish_name_entry] when it closes
+signal name_entry_requested(slot: int, result: RunResult)
 ## Selector input. [param direction] is -1 (left) or 1 (right).
 signal selector_navigated(slot: int, direction: int)
 ## Start was pressed while selecting. UI should answer with [method confirm_selection].
@@ -49,22 +53,28 @@ signal menu_input(slot: int, action: StringName)
 signal participants_changed(count: int)
 ## Every participant is dead (and nobody is selecting). [param results] rows:
 ## {"slot": int, "character": StringName, "points": float}
-signal all_players_dead(results: Array[Dictionary])
+signal all_players_dead(results: Array[RunResult])
 
 
 const MENU_ACTIONS: Array[StringName] = [&"up", &"down", &"left", &"right", &"action_primary", &"action_secondary"]
+
+## the keyboard slot is given back after this long with no key pressed
+const KEYBOARD_IDLE_TIMEOUT: float = 10
  
 var slot_states: Dictionary[int, SlotState] = {}
 ## Slots that currently control an entity.
 var slots: Dictionary[int, PlayerSlot] = {}
 ## Per-run scoreboard, one row per slot, filled in as players die.
-var run_results: Array[Dictionary] = []
+var run_results: Array[RunResult] = []
+## set by GameInterface! (fills in run info: level/time/seed) that PlayerManager cannot see
+var result_builder: Callable = Callable()
  
 var _run_slots: Dictionary[int, bool] = {}
 var _all_dead_emitted: bool = false
+var _keyboard_idle: float = 0
  
  
-func _ready() -> void:
+func initialize() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	DeviceManager.slot_connected.connect(_on_slot_connected)
 	DeviceManager.slot_disconnected.connect(_on_slot_disconnected)
@@ -80,7 +90,7 @@ func poll(_delta: float) -> void:
 	for slot in slot_states.keys():
 		if slot_states.has(slot): # a release mid-loop may have removed it
 			_poll_slot(slot)
-	_poll_keyboard_join()
+	_tick_keyboard_idle(_delta)
  
 func _poll_slot(slot: int) -> void:
 	var p: String = "p%d_" % slot
@@ -110,17 +120,47 @@ func _poll_slot(slot: int) -> void:
 				for action in MENU_ACTIONS:
 					if Input.is_action_just_pressed(p + action):
 						menu_input.emit(slot, action)
- 
-## The keyboard has no slot until it asks for one.
-func _poll_keyboard_join() -> void:
+		SlotState.NAME_ENTRY:
+			if Input.is_action_just_pressed(p + "start"):
+				menu_input.emit(slot, &"start")
+			else:
+				for action in MENU_ACTIONS:
+					if Input.is_action_just_pressed(p + action):
+						menu_input.emit(slot, action)
+
+
+## any key press claims the keyboard (if a slot is free) and keeps it alive.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	_keyboard_idle = 0.0
 	if DeviceManager.has_keyboard():
 		return
-	if not Input.is_action_just_pressed(DeviceManager.KEYBOARD_JOIN_ACTION):
-		return
 	var slot: int = DeviceManager.claim_keyboard() # fires slot_connected -> IDLE
-	if slot >= 0:
+	if slot >= 0 and key.is_action_pressed(DeviceManager.KEYBOARD_JOIN_ACTION):
 		_set_state(slot, SlotState.SELECTING)
- 
+
+
+## the keyboard only gives its slot back while IDLE; any other state keeps it.
+func _tick_keyboard_idle(delta: float) -> void:
+	if not DeviceManager.has_keyboard():
+		return
+	var slot: int = DeviceManager.get_keyboard_slot()
+	if slot_states.get(slot) != SlotState.IDLE:
+		_keyboard_idle = 0.0
+		return
+	_keyboard_idle += delta
+	if _keyboard_idle >= KEYBOARD_IDLE_TIMEOUT:
+		_keyboard_idle = 0.0
+		DeviceManager.release_slot(slot)
+
+
+
+
+
+
+
 func _drive_entity(slot: int, p: String) -> void:
 	var s: PlayerSlot = slots.get(slot)
 	if s == null:
@@ -166,6 +206,7 @@ func confirm_selection(slot: int, character_id: StringName) -> void:
 	if slot_states.get(slot) != SlotState.SELECTING or character_id == &"":
 		return
 	_run_slots[slot] = true
+	_all_dead_emitted = false # a late joiner's death has to be able to end the run again
 	participants_changed.emit(_run_slots.size())
 	_set_state(slot, SlotState.PLAYING)
 	join_requested.emit(slot, character_id)
@@ -176,6 +217,11 @@ func cancel_selection(slot: int) -> void:
 	_return_to_idle(slot)
 	_check_all_dead()
 
+func finish_name_entry(slot: int) -> void:
+	if slot_states.get(slot) != SlotState.NAME_ENTRY:
+		return
+	_return_to_idle(slot)
+	_check_all_dead()
 
 # ----------------------------------------------------------------------
 # entity binding: the ONE place an entity becomes a player
@@ -252,22 +298,28 @@ func is_entity_player(entity: Entity) -> bool:
 			return true
 	return false
  
-func _record_result(slot: int, entity: Entity) -> void:
+func _record_result(slot: int, entity: Entity, cause_override: String = "") -> RunResult:
 	if not is_instance_valid(entity):
-		return
-	for row in run_results:
-		if row.slot == slot:
-			row.points += entity.points
-			row.character = entity.basename
-			return
-	run_results.append({"slot": slot, "character": entity.basename, "points": entity.points})
+		return null
+	var r: RunResult = RunResult.new()
+	r.slot = slot
+	r.character = entity.basename
+	r.score = roundi(entity.score)
+	r.death_position = entity.global_position
+	var health: HealthComponent = entity.get_component(HealthComponent)
+	r.cause = cause_override if cause_override != "" else (health.last_damage_cause if health else "")
+	if result_builder.is_valid():
+		result_builder.call(r)
+	run_results.append(r)
+	return r
  
+## emit signal if everyone is dead
 func _check_all_dead() -> void:
 	if _all_dead_emitted or _run_slots.is_empty():
 		return
 	for slot in slot_states:
-		if slot_states[slot] in [SlotState.SELECTING, SlotState.PLAYING, SlotState.MANAGING]:
-			return # someone is alive or about to join
+		if slot_states[slot] in [SlotState.SELECTING, SlotState.PLAYING, SlotState.MANAGING, SlotState.NAME_ENTRY]:
+			return # someone is alive or about to join or is entering their name
 	_all_dead_emitted = true
 	all_players_dead.emit(run_results)
 
@@ -286,7 +338,7 @@ func _set_state(slot: int, state: SlotState) -> void:
 func _return_to_idle(slot: int) -> void:
 	_set_state(slot, SlotState.IDLE)
 	if DeviceManager.is_keyboard_slot(slot):
-		DeviceManager.release_slot(slot)
+		_keyboard_idle = 0 # keep slot; _tick_keyboard_idle returns it after KEYBOARD_IDLE_TIMEOUT
  
 func _on_slot_connected(slot: int, _device: int) -> void:
 	_set_state(slot, SlotState.IDLE)
@@ -295,7 +347,7 @@ func _on_slot_disconnected(slot: int) -> void:
 	# An unplugged pad mid-game means that player leaves: score them and remove their entity.
 	if slots.has(slot):
 		var e: Entity = slots[slot].entity
-		_record_result(slot, e)
+		_record_result(slot, e, "Disconnected")
 		unbind_entity(slot)
 		if is_instance_valid(e):
 			e.die_and_despawn()
@@ -305,10 +357,14 @@ func _on_slot_disconnected(slot: int) -> void:
  
 func _on_entity_died(slot: int, entity: Entity) -> void:
 	Log.debug("Player %d (%s) died." % [slot, entity])
-	_record_result(slot, entity)
+	var result: RunResult = _record_result(slot, entity)
 	unbind_entity(slot)
-	player_died.emit(slot, entity)
-	_return_to_idle(slot)
+	player_died.emit(slot, entity, result)
+	if result and Leaderboard.qualifies(result.score):
+		_set_state(slot, SlotState.NAME_ENTRY)
+		name_entry_requested.emit(slot, result)
+	else:
+		_return_to_idle(slot)
 	_check_all_dead()
 
 

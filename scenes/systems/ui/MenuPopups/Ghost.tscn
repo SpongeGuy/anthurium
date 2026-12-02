@@ -1,0 +1,64 @@
+[gd_scene format=3 uid="uid://ch1gfi5aoc7p0"]
+
+[ext_resource type="Theme" uid="uid://bvh1budw06kq6" path="res://assets/resources/themes/eighties-arcade.tres" id="1_ak1ff"]
+[ext_resource type="Script" uid="uid://djgy6sb5lphb" path="res://scripts/classes/ui/MenuPopup.gd" id="2_lqgry"]
+[ext_resource type="Script" uid="uid://bn1jpepod4u8b" path="res://scripts/classes/ui/MenuPopupContainer.gd" id="3_xc57m"]
+[ext_resource type="Script" uid="uid://bvp30pcex1bpi" path="res://scripts/classes/ui/MenuPopupElement.gd" id="4_et5e3"]
+[ext_resource type="Script" uid="uid://dfgkuagr1i578" path="res://scripts/classes/ui/Popups/GhostPopupElement.gd" id="5_ak1ff"]
+[ext_resource type="PackedScene" uid="uid://cj50mtayjcedd" path="res://scenes/entities/creature_pack_demo/ghost.tscn" id="5_y7euo"]
+
+[node name="MenuPopup" type="Control" unique_id=1571763225]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+offset_right = 197.0
+offset_bottom = 62.0
+theme = ExtResource("1_ak1ff")
+script = ExtResource("2_lqgry")
+metadata/_custom_type_script = "uid://djgy6sb5lphb"
+
+[node name="MenuPopupContainer" type="PanelContainer" parent="." unique_id=1889003787]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_xc57m")
+metadata/_custom_type_script = "uid://bn1jpepod4u8b"
+
+[node name="MenuPopupElement" type="Control" parent="MenuPopupContainer" unique_id=1848120483]
+z_index = 1
+layout_mode = 2
+script = ExtResource("4_et5e3")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Label" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=920391138]
+modulate = Color(1, 0, 0, 1)
+layout_mode = 0
+offset_left = 10.0
+offset_top = 11.0
+offset_right = 98.0
+offset_bottom = 41.0
+text = "souls are
+driven away
+by death"
+
+[node name="MenuPopupElement2" type="Control" parent="MenuPopupContainer" unique_id=892350601 node_paths=PackedStringArray("ghost_entity", "label")]
+layout_mode = 2
+script = ExtResource("5_ak1ff")
+ghost_entity = NodePath("Ghost")
+label = NodePath("Label2")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Ghost" parent="MenuPopupContainer/MenuPopupElement2" unique_id=357843650 instance=ExtResource("5_y7euo")]
+position = Vector2(129, 28)
+disable_processing = true
+
+[node name="Label2" type="Label" parent="MenuPopupContainer/MenuPopupElement2" unique_id=1747295600]
+layout_mode = 0
+offset_left = 156.0
+offset_top = 22.0
+offset_right = 196.0
+offset_bottom = 30.0
+text = "x1"

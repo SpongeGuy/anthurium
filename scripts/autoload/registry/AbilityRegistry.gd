@@ -41,6 +41,7 @@ func make_ability_from_id(id: StringName) -> Ability:
 func make_ability_from_definition(def: AbilityDefinition) -> Ability:
 	var a: Ability = def.definition.new()
 	a.set_display(def.display_name, def.icon, def.description)
+	a.id = StringName(def.resource_path.get_file().get_basename())
 	for key in def.properties:
 		a.set(key, def.properties[key])
 	return a

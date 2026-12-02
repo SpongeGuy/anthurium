@@ -9,9 +9,9 @@ class_name SpawnEntry extends Resource
 ## level themes can boost or suppres tags
 @export var tags: Array[StringName] = []
 ## when this entity appears / fades. leave empty = always available at full weight
-@export var curve: EscalationCurve
+@export var curve: Curve
 
 func weight_at(escalation: float) -> float:
 	if curve == null:
 		return weight
-	return weight * curve.evaluate(escalation)
+	return weight * maxf(curve.sample_baked(escalation), 0.0)

@@ -67,8 +67,8 @@ func set_behavior_mode(b: Behavior, delay: float = 0.0, instant: bool = false) -
 	var was_tracking_player: bool = behavior == Behavior.TRACKING_PLAYER
 	behavior = b
 	
-	if was_tracking_player and behavior != Behavior.TRACKING_PLAYER and PlayerManager.player_set.is_connected(_on_player_set):
-		PlayerManager.player_set.disconnect(_on_player_set)
+	if was_tracking_player and behavior != Behavior.TRACKING_PLAYER and PlayerManager.player_bound.is_connected(_on_player_bound):
+		PlayerManager.player_bound.disconnect(_on_player_bound)
 	
 	if delay_tween:
 		delay_tween.kill()
@@ -85,13 +85,17 @@ func set_behavior_mode(b: Behavior, delay: float = 0.0, instant: bool = false) -
 			_place(_get_center_fallback_position(), instant)
 			reveal_from_camera()
 		Behavior.TRACKING_PLAYER:
-			if not PlayerManager.player_set.is_connected(_on_player_set):
-				PlayerManager.player_set.connect(_on_player_set)
-			if is_instance_valid(PlayerManager.player):
-				_set_camera_target(PlayerManager.player, instant)
+			if not PlayerManager.player_bound.is_connected(_on_player_bound):
+				PlayerManager.player_bound.connect(_on_player_bound)
+			var players: Array[Entity] = PlayerManager.get_player_entities()
+			if not players.is_empty():
+				_set_camera_target(players[0], instant)
 
-func _on_player_set(player: Entity) -> void:
+func _on_player_bound(_slot: int, player: Entity) -> void:
 	if behavior != Behavior.TRACKING_PLAYER:
+		return
+	# co-op: a later join must not yank the camera off the player already being focused
+	if is_instance_valid(target) and PlayerManager.is_entity_player(target):
 		return
 	_set_camera_target(player, true)
 	
@@ -138,35 +142,68 @@ func reset() -> void:
 # --------------------------------------------------------------------------------------------------
 	
 
+## fallback focus when no players exist
+var _reveal_entity: Entity
 
 func _periodically_reveal_target(delta: float) -> void:
-	if not target:
-		return
 	_visibility_timer += delta
 	if _visibility_timer >= visibility_check_interval:
 		_visibility_timer = 0
-		_reveal_target()
+		if _focus_in_darkness():
+			reveal_from_camera()
 
+## true if any reveal origin currently stands in a hidden cell
+func _focus_in_darkness() -> bool:
+	var origins: Array[Vector2i] = _reveal_origins()
+	if origins.is_empty():
+		return true
+	for tile in origins:
+		var cell: CellData = WorldGrid.get_cell(tile)
+		if cell and cell.invisible:
+			return true
+	return false
 
-func _reveal_target() -> void:
-	if not target:
-		reveal_from_camera()
+## players are revealed first, otherwise one entity (kept while valid), otherwise empty
+func _reveal_origins() -> Array[Vector2i]:
+	var origins: Array[Vector2i] = []
+	for e: Entity in PlayerManager.get_player_entities():
+		_add_origin(origins, e)
+	if not origins.is_empty():
+		return origins
+	if not is_instance_valid(_reveal_entity) or not _reveal_entity.is_inside_tree():
+		_reveal_entity = null
+		for e: Entity in EntityManager.active_entities:
+			if is_instance_valid(e) and e.is_inside_tree():
+				_reveal_entity = e
+				break
+	_add_origin(origins, _reveal_entity)
+	return origins
+
+func _add_origin(origins: Array[Vector2i], e: Entity) -> void:
+	if not is_instance_valid(e):
 		return
-	var tile_pos: Vector2i = WorldGrid.world_to_tile(target.global_position)
-	var occupying_cell: CellData = WorldGrid.get_cell(tile_pos)
-	if not occupying_cell:
+	var tile: Vector2i = WorldGrid.world_to_tile(e.global_position)
+	if not WorldGrid._in_bounds(tile):
 		return
-	if occupying_cell.invisible:
-		WorldGrid.reveal_from(tile_pos)
+	var ground: Vector2i = WorldGrid.get_safe_coords(tile, CellType.TerrainType.GROUND)
+	if ground != Vector2i(-1, -1):
+		origins.append(ground)
 
-## Used when camera target changes and when [WorldGrid] sets new cells.
+
+## used when [WorldGrid] sets cells and on camera changes. reveals from every player immediately
+## with no players, from one entity; else from camera
 func reveal_from_camera() -> void:
+	var origins: Array[Vector2i] = _reveal_origins()
+	if not origins.is_empty():
+		WorldGrid.reveal_from_many(origins)
+		return
 	var tile: Vector2i = WorldGrid.world_to_tile(target_position)
 	if not WorldGrid._in_bounds(tile):
 		return
 	var safe_tile: Vector2i = WorldGrid.get_safe_coords(tile, CellType.TerrainType.GROUND)
-	WorldGrid.reveal_from(safe_tile)
-			
+	if safe_tile != Vector2i(-1, -1):
+		WorldGrid.reveal_from(safe_tile)
+		
 
 
 # --------------------------------------------------------------------------------------------------------------

@@ -8,6 +8,19 @@ uniform bool anim_loop = false;
 uniform bool flip_h = false;
 uniform bool flip_v = false;
 
+uniform float anim_fps = 1.0; // SpriteAnimation.speed
+uniform float anim_fps_min = 1.0;
+uniform float anim_fps_max = 1.0;
+
+uniform float particle_lifetime = 1.0; // seconds, mirrors the emitter's lifetime
+
+uniform float start_offset_min = 0; // in frames, relative to the animation's first frame
+uniform float start_offset_max = 0;
+
+float hash11(float n) {
+	return fract(sin(n * 12.9898) * 43758.5453);
+}
+
 void vertex() {
     float fw = 1.0 / float(h_frames);
     float fh = 1.0 / float(v_frames);
@@ -15,9 +28,13 @@ void vertex() {
     // Scale quad down to a single frame's dimensions
     VERTEX *= vec2(fw, fh);
 
-    // INSTANCE_CUSTOM.x is normalized particle lifetime: 0.0 (birth) → 1.0 (death)
-    float lifetime = INSTANCE_CUSTOM.y;
-    float pos = lifetime * float(anim_frames);
+	
+	// INSTANCE_CUSTOM.y is normalized particle age: 0.0 (birth) to 1.0 (death)
+	float r1 = hash11(float(INSTANCE_ID) + 0.1);
+	float r2 = hash11(float(INSTANCE_ID) + 7.7);
+	float fps = mix(anim_fps_min, anim_fps_max, r1);
+	float offset = floor(mix(float(start_offset_min), float(start_offset_max) + 0.999, r2));
+	float pos = INSTANCE_CUSTOM.y * particle_lifetime * fps + offset;
 
     int anim_frame;
     if (anim_loop) {

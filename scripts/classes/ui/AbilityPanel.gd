@@ -15,6 +15,7 @@ const VIEW_WIDTH: float = 640.0
 const FRAME_SIZE: float = 22.0
 const SLOT_GAP: float = 3.0
 const SLOT_COUNT: int = 4
+const ICON_SIZE: float = 18.0
 const EDGE_MARGIN: float = 3.0
 const TITLE_HEIGHT: float = 10.0
 const HIDDEN_MARGIN: float = 8.0
@@ -30,6 +31,8 @@ var is_open: bool = false
 
 var _frame_texture: Texture2D = load("uid://dvt6eg4pxqerm")
 var _icons: Array[TextureRect] = []
+var _cd_fills: Array[ColorRect] = []
+var _cd_labels: Array[Label] = []
 var _hints: Array[Label] = []
 var _hidden_slot: int = -1
 var _manager: AbilityManager
@@ -84,6 +87,27 @@ func _build() -> void:
 		add_child(icon)
 		_icons.append(icon)
 
+		# cooldown visibility
+
+		var cd_fill: ColorRect = ColorRect.new()
+		cd_fill.color = Color(0, 0, 0, 0.65)
+		cd_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_fill.visible = false
+		add_child(cd_fill)
+		_cd_fills.append(cd_fill)
+
+		var cd_label: Label = Label.new()
+		cd_label.position = Vector2(0, y)
+		cd_label.size = Vector2(FRAME_SIZE, FRAME_SIZE)
+		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cd_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		cd_label.add_theme_constant_override("outline_size", 4)
+		cd_label.visible = false
+		add_child(cd_label)
+		_cd_labels.append(cd_label)
+
 		var hint: Label = Label.new()
 		hint.position = Vector2(0, y)
 		hint.size = Vector2(FRAME_SIZE - 1.0, FRAME_SIZE)
@@ -108,6 +132,28 @@ func _make_rect(tex: Texture2D, y: float) -> TextureRect:
 	r.size = Vector2(FRAME_SIZE, FRAME_SIZE)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var valid: bool = _manager != null and is_instance_valid(_manager)
+	var inset: float = (FRAME_SIZE - ICON_SIZE) * 0.5
+	for i in SLOT_COUNT:
+		var ability: Ability = _manager.get_ability(i) if valid else null
+		var remaining: float = ability.get_cooldown_remaining() if ability else 0.0
+		var active: bool = remaining > 0.0 and i != _hidden_slot
+		_cd_fills[i].visible = active
+		_cd_labels[i].visible = active
+		if not active:
+			continue
+		# dark cover shrinks toward the bottom as the cooldown runs out
+		var h: float = ICON_SIZE * clampf(remaining / maxf(ability.cooldown, 0.001), 0.0, 1.0)
+		_cd_fills[i].position = Vector2(inset, _slot_y(i) + inset + ICON_SIZE - h)
+		_cd_fills[i].size = Vector2(ICON_SIZE, h)
+		if remaining >= 1.0:
+			_cd_labels[i].text = "%d" % ceili(remaining)
+		else:
+			_cd_labels[i].text = "%.1f" % remaining
 
 
 # ----------------------------------------------

@@ -5,18 +5,12 @@ class_name InteractorComponent
 @export var input: InputComponent
 @export var effect: EntityEffect
 
-var target: Entity
-var old_target: Entity
-
 var _in_reach: Array[Entity] = []
 
-var interactable_component: InteractableComponent
-
-
-
-var _nearby: Array[Entity]
 
 func _on_registered() -> void:
+	if input == null:
+		input = entity.get_component(InputComponent)
 	input.interact_just_pressed.connect(_on_interact_just_pressed)
 
 func _query_reach() -> Array[Entity]:

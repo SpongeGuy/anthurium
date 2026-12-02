@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="VoiceProfile" format=3 uid="uid://dlujd4b5qo5ck"]
+
+[ext_resource type="Script" uid="uid://bqktbxfbfrhkq" path="res://scripts/resources/BfxrVoiceProfile.gd" id="1_lmmjh"]
+
+[resource]
+script = ExtResource("1_lmmjh")
+master_volume = 0.534
+wave_type = 4
+attack_time = 0.302
+attack_time_variance = 0.1
+sustain_time = 0.648
+sustain_time_variance = 0.11
+sustain_punch = 0.582
+decay_time = 0.66
+frequency_start = 0.177
+frequency_slide = 0.11499999999999999
+frequency_slide_variance = 0.02
+frequency_acceleration = -0.04500000000000004
+vibrato_depth = 0.903
+vibrato_speed = 1.0
+flanger_offset = -0.265
+flanger_sweep = -0.04383181652434499
+hp_filter_cutoff_sweep = 1.497530539357539e-06
+bit_crush_sweep = 3.6266263164355895e-09
+metadata/_custom_type_script = "uid://bqktbxfbfrhkq"

@@ -1,0 +1,42 @@
+[gd_scene format=3 uid="uid://chsulshqu6sll"]
+
+[ext_resource type="Theme" uid="uid://bvh1budw06kq6" path="res://assets/resources/themes/eighties-arcade.tres" id="1_2v0hs"]
+[ext_resource type="Script" uid="uid://djgy6sb5lphb" path="res://scripts/classes/ui/MenuPopup.gd" id="2_e8bp2"]
+[ext_resource type="Script" uid="uid://bn1jpepod4u8b" path="res://scripts/classes/ui/MenuPopupContainer.gd" id="3_nxqpv"]
+[ext_resource type="Script" uid="uid://bvp30pcex1bpi" path="res://scripts/classes/ui/MenuPopupElement.gd" id="4_g0dvf"]
+
+[node name="MenuPopup" type="Control" unique_id=1571763225]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+offset_right = 185.0
+offset_bottom = 140.0
+theme = ExtResource("1_2v0hs")
+script = ExtResource("2_e8bp2")
+metadata/_custom_type_script = "uid://djgy6sb5lphb"
+
+[node name="MenuPopupContainer" type="PanelContainer" parent="." unique_id=1889003787]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_nxqpv")
+metadata/_custom_type_script = "uid://bn1jpepod4u8b"
+
+[node name="MenuPopupElement" type="Control" parent="MenuPopupContainer" unique_id=1848120483]
+layout_mode = 2
+script = ExtResource("4_g0dvf")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Label" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=1412942421]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 48.0
+offset_right = 174.0
+offset_bottom = 89.0
+text = "CONGRATULATION
+JACOB FOR BEING EPIK
+
+:)"

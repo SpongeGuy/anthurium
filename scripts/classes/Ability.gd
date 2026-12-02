@@ -21,6 +21,8 @@ class_name Ability
 ## Emitted when the ability has fully resolved; for example, after an animation completes.
 ## [AbilityManager] and [BehaviorState] use this to know when the ability is done.
 signal finished
+## Emitted by [method execute] when teh cast is refused because the ability is still on cooldown
+signal blocked_by_cooldown
 
 ## -1 means infinite uses
 @export var uses: int = -1
@@ -127,12 +129,15 @@ func execute() -> void:
 	if disabled:
 		return
 	if _cd > 0.0:
+		blocked_by_cooldown.emit()
 		return
 	if ichor_component:
 		ichor_spend_successful = ichor_component.try_spend(ichor_cost)
 	if not ichor_spend_successful:
 		return
 	_execute()
+	if cooldown > 0:
+		_start_cooldown()
 	
 	
 

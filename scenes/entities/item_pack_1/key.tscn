@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://bwr5nnuoec6r2" path="res://scripts/resources/entity_effect/EntityEffectVoice.gd" id="6_r45tm"]
 [ext_resource type="Resource" uid="uid://cckynqp7uo5qm" path="res://assets/resources/voices/key_take.tres" id="7_r4jhi"]
 [ext_resource type="PackedScene" uid="uid://bs06n3lj8bn1s" path="res://scenes/systems/hitbox.tscn" id="8_wod2m"]
-[ext_resource type="Script" uid="uid://dk6vro3btpxyj" path="res://scripts/components/Hitbox.gd" id="9_5d7fs"]
 [ext_resource type="Script" uid="uid://cnaxik0pjumv5" path="res://scripts/components/IdleAlignComponent.gd" id="10_isthj"]
 [ext_resource type="Script" uid="uid://dqvhy2uty2seb" path="res://scripts/components/GlowComponent.gd" id="11_lqqrq"]
 
@@ -29,8 +28,6 @@ collision_mask = 0
 script = ExtResource("1_olap2")
 display_name = "Key"
 visual = NodePath("Sprite2D")
-jump_effect = null
-land_effect = null
 metadata/_custom_type_script = "uid://8lowpdf5nvix"
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1377485209]
@@ -53,12 +50,9 @@ physics = NodePath("../PhysicsComponent")
 take_effect = SubResource("Resource_21scq")
 metadata/_custom_type_script = "uid://cju8ec73bv23l"
 
-[node name="Hitbox" parent="." unique_id=530098828 node_paths=PackedStringArray("collision_shape", "physics") instance=ExtResource("8_wod2m")]
+[node name="Hitbox" parent="." unique_id=530098828 node_paths=PackedStringArray("physics") instance=ExtResource("8_wod2m")]
 position = Vector2(0, -7)
-script = ExtResource("9_5d7fs")
-collision_shape = NodePath("CollisionShape2D")
 physics = NodePath("../PhysicsComponent")
-metadata/_custom_type_script = "uid://dk6vro3btpxyj"
 
 [node name="CollisionShape2D" parent="Hitbox" index="0" unique_id=89117285]
 shape = SubResource("CircleShape2D_pk2uk")
@@ -68,9 +62,12 @@ script = ExtResource("10_isthj")
 physics = NodePath("../PhysicsComponent")
 metadata/_custom_type_script = "uid://cnaxik0pjumv5"
 
-[node name="CosmeticGlow" type="Node" parent="." unique_id=1396687708 node_paths=PackedStringArray("sprite")]
+[node name="VFX" type="Node" parent="." unique_id=1516839051]
+process_mode = 3
+
+[node name="CosmeticGlow" type="Node" parent="VFX" unique_id=1396687708 node_paths=PackedStringArray("sprite")]
 script = ExtResource("11_lqqrq")
-sprite = NodePath("../Sprite2D")
+sprite = NodePath("../../Sprite2D")
 glow_width = 1.0
 
 [editable path="Hitbox"]

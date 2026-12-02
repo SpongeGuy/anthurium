@@ -1,0 +1,149 @@
+[gd_scene format=3 uid="uid://cta16awq8gc0c"]
+
+[ext_resource type="Theme" uid="uid://bvh1budw06kq6" path="res://assets/resources/themes/eighties-arcade.tres" id="1_ufxwr"]
+[ext_resource type="Script" uid="uid://djgy6sb5lphb" path="res://scripts/classes/ui/MenuPopup.gd" id="2_lx6ek"]
+[ext_resource type="Script" uid="uid://bn1jpepod4u8b" path="res://scripts/classes/ui/MenuPopupContainer.gd" id="3_t5p0f"]
+[ext_resource type="Script" uid="uid://bvp30pcex1bpi" path="res://scripts/classes/ui/MenuPopupElement.gd" id="4_sj3wc"]
+[ext_resource type="Script" uid="uid://dfgkuagr1i578" path="res://scripts/classes/ui/Popups/GhostPopupElement.gd" id="5_shqex"]
+[ext_resource type="PackedScene" uid="uid://lrbyxx5gehes" path="res://scenes/entities/item_pack_1/gate.tscn" id="5_t5p0f"]
+[ext_resource type="PackedScene" uid="uid://cj50mtayjcedd" path="res://scenes/entities/creature_pack_demo/ghost.tscn" id="6_isyuh"]
+[ext_resource type="PackedScene" uid="uid://bdnjlyan2i580" path="res://scenes/entities/item_pack_1/key.tscn" id="6_sj3wc"]
+
+[node name="MenuPopup" type="Control" unique_id=1571763225]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 0
+offset_right = 244.0
+offset_bottom = 164.0
+script = ExtResource("2_lx6ek")
+metadata/_custom_type_script = "uid://djgy6sb5lphb"
+
+[node name="MenuPopupContainer" type="PanelContainer" parent="." unique_id=1889003787]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_ufxwr")
+script = ExtResource("3_t5p0f")
+metadata/_custom_type_script = "uid://bn1jpepod4u8b"
+
+[node name="MenuPopupElement" type="Control" parent="MenuPopupContainer" unique_id=1848120483]
+z_index = 1
+layout_mode = 2
+script = ExtResource("4_sj3wc")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Label" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=869600406]
+modulate = Color(0, 1, 0, 1)
+layout_mode = 0
+offset_left = 62.0
+offset_top = 82.0
+offset_right = 222.0
+offset_bottom = 101.0
+text = "destroy creatures to
+dispel ghosts"
+
+[node name="Label3" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=446997204]
+layout_mode = 0
+offset_left = 17.0
+offset_top = 71.0
+offset_right = 177.0
+offset_bottom = 90.0
+text = "gate"
+
+[node name="Label4" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=339189499]
+layout_mode = 0
+offset_left = 21.0
+offset_top = 109.0
+offset_right = 181.0
+offset_bottom = 128.0
+text = "key"
+
+[node name="Label2" type="Label" parent="MenuPopupContainer/MenuPopupElement" unique_id=1144804413]
+modulate = Color(0, 1, 0, 1)
+layout_mode = 0
+offset_left = 62.0
+offset_top = 116.0
+offset_right = 222.0
+offset_bottom = 135.0
+text = "bring the key to the
+gate to advance"
+
+[node name="MenuPopupElement3" type="Control" parent="MenuPopupContainer" unique_id=217429124]
+z_index = 1
+layout_mode = 2
+script = ExtResource("4_sj3wc")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Label" type="Label" parent="MenuPopupContainer/MenuPopupElement3" unique_id=316121156]
+modulate = Color(1, 0, 0, 1)
+layout_mode = 0
+offset_left = 29.0
+offset_top = 24.0
+offset_right = 189.0
+offset_bottom = 54.0
+text = "ghosts are
+hiding
+the gate!"
+
+[node name="Label2" type="Label" parent="MenuPopupContainer/MenuPopupElement3" unique_id=1302221702]
+layout_mode = 0
+offset_left = 148.0
+offset_top = 8.0
+offset_right = 308.0
+offset_bottom = 27.0
+text = "ghosts
+"
+
+[node name="MenuPopupElement4" type="Control" parent="MenuPopupContainer" unique_id=198311352 node_paths=PackedStringArray("ghost_entity", "label")]
+layout_mode = 2
+script = ExtResource("5_shqex")
+ghost_entity = NodePath("Ghost")
+label = NodePath("Label2")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="PanelContainer" type="PanelContainer" parent="MenuPopupContainer/MenuPopupElement4" unique_id=463648123]
+layout_mode = 0
+offset_left = 127.0
+offset_top = 19.0
+offset_right = 218.0
+offset_bottom = 67.0
+
+[node name="Ghost" parent="MenuPopupContainer/MenuPopupElement4" unique_id=357843650 instance=ExtResource("6_isyuh")]
+position = Vector2(150, 45)
+disable_processing = true
+
+[node name="Label2" type="Label" parent="MenuPopupContainer/MenuPopupElement4" unique_id=594153634]
+layout_mode = 0
+offset_left = 171.0
+offset_top = 39.0
+offset_right = 211.0
+offset_bottom = 47.0
+text = "x1"
+horizontal_alignment = 1
+
+[node name="MenuPopupElement2" type="Control" parent="MenuPopupContainer" unique_id=892350601]
+layout_mode = 2
+script = ExtResource("4_sj3wc")
+metadata/_custom_type_script = "uid://bvp30pcex1bpi"
+
+[node name="Gate" parent="MenuPopupContainer/MenuPopupElement2" unique_id=1243103028 instance=ExtResource("5_t5p0f")]
+position = Vector2(33, 91)
+collision_layer = 0
+collision_mask = 0
+show_in_debug = false
+despawn_if_out_of_bounds = false
+hide_in_invisible_cells = false
+render_shadow = false
+disable_processing = true
+
+[node name="Key" parent="MenuPopupContainer/MenuPopupElement2" unique_id=1070054978 instance=ExtResource("6_sj3wc")]
+position = Vector2(34, 137)
+collision_layer = 0
+show_in_debug = false
+despawn_if_out_of_bounds = false
+hide_in_invisible_cells = false
+render_shadow = false
+disable_processing = true

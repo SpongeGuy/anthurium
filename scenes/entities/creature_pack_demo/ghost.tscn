@@ -3,10 +3,15 @@
 [ext_resource type="Script" uid="uid://8lowpdf5nvix" path="res://scripts/classes/Entity.gd" id="1_u00fu"]
 [ext_resource type="Script" uid="uid://dfvnbi3cahln7" path="res://scripts/resources/CreatureArchetype.gd" id="2_mh6jq"]
 [ext_resource type="PackedScene" uid="uid://bs06n3lj8bn1s" path="res://scenes/systems/hitbox.tscn" id="3_60s0n"]
+[ext_resource type="Resource" uid="uid://dmgf5tlac12go" path="res://assets/resources/particle_profiles/big_pop.tres" id="4_prj2v"]
 [ext_resource type="PackedScene" uid="uid://britq7hc1nr0f" path="res://scenes/systems/health_and_ichor_package.tscn" id="4_tr55d"]
+[ext_resource type="Script" uid="uid://dqgelxi8t408e" path="res://scripts/resources/entity_effect/EntityEffectParticle.gd" id="5_1s8qk"]
 [ext_resource type="PackedScene" uid="uid://dqo7ynomdlqrv" path="res://scenes/systems/movement_and_behavior_package.tscn" id="5_p20hc"]
+[ext_resource type="Script" uid="uid://bwr5nnuoec6r2" path="res://scripts/resources/entity_effect/EntityEffectVoice.gd" id="6_2tkts"]
 [ext_resource type="Script" uid="uid://bqgp3u5tkqomg" path="res://scripts/resources/ai/BrainLobe.gd" id="6_iprgg"]
 [ext_resource type="Resource" uid="uid://6cygr5mh3edh" path="res://assets/resources/state_blueprints/ghost_orbit.tres" id="7_6ocks"]
+[ext_resource type="Resource" uid="uid://bi0kpdgmm7pe3" path="res://assets/resources/voices/ghost_harm.tres" id="7_8qvgb"]
+[ext_resource type="Script" uid="uid://qy3at433r6s0" path="res://scripts/resources/entity_effect/EntityEffectSequence.gd" id="8_fosw6"]
 [ext_resource type="Script" uid="uid://jjlkhibelmw5" path="res://scripts/lobes/LobeDefault.gd" id="8_x56bd"]
 [ext_resource type="Script" uid="uid://c4d730vfuwdfd" path="res://scripts/resources/locomotion/NormalLocomotionProfile.gd" id="9_gumi5"]
 [ext_resource type="Script" uid="uid://ddwyn6ohgrj2h" path="res://scripts/resources/entity_effect/EntityEffect.gd" id="9_tr55d"]
@@ -22,10 +27,27 @@
 [ext_resource type="Texture2D" uid="uid://dmcxrsgdqw83q" path="res://assets/textures/characters/ghosts/ghost5.png" id="17_333gc"]
 [ext_resource type="Texture2D" uid="uid://jbvgxww8c0u6" path="res://assets/textures/characters/ghosts/ghost6.png" id="18_u4asu"]
 [ext_resource type="Texture2D" uid="uid://dqqfnb7job1dx" path="res://assets/textures/characters/ghosts/ghost7.png" id="19_oep7l"]
+[ext_resource type="Resource" uid="uid://b4rjevo4wsrmo" path="res://assets/resources/voices/ghost_warble.tres" id="28_ncnw7"]
 
 [sub_resource type="Resource" id="Resource_gxl02"]
 script = ExtResource("2_mh6jq")
 metadata/_custom_type_script = "uid://dfvnbi3cahln7"
+
+[sub_resource type="Resource" id="Resource_pd67f"]
+script = ExtResource("5_1s8qk")
+particle_profile = ExtResource("4_prj2v")
+metadata/_custom_type_script = "uid://dqgelxi8t408e"
+
+[sub_resource type="Resource" id="Resource_h0h7c"]
+script = ExtResource("6_2tkts")
+voice = ExtResource("7_8qvgb")
+metadata/_custom_type_script = "uid://bwr5nnuoec6r2"
+
+[sub_resource type="Resource" id="Resource_8tain"]
+script = ExtResource("8_fosw6")
+parallel = true
+effects = Array[ExtResource("9_tr55d")]([SubResource("Resource_pd67f"), SubResource("Resource_h0h7c")])
+metadata/_custom_type_script = "uid://qy3at433r6s0"
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_m0j38"]
 load_path = "res://.godot/imported/ghost1.png-c883fe41ec559fbd3d4880ff325263c4.ctex"
@@ -61,6 +83,11 @@ metadata/_custom_type_script = "uid://c4d730vfuwdfd"
 script = ExtResource("12_2tkts")
 metadata/_custom_type_script = "uid://0rj4epk85ywh"
 
+[sub_resource type="Resource" id="Resource_asmr0"]
+script = ExtResource("6_2tkts")
+voice = ExtResource("28_ncnw7")
+metadata/_custom_type_script = "uid://bwr5nnuoec6r2"
+
 [node name="Ghost" type="CharacterBody2D" unique_id=357843650 node_paths=PackedStringArray("visual")]
 texture_filter = 1
 collision_layer = 0
@@ -69,6 +96,7 @@ script = ExtResource("1_u00fu")
 display_name = "Ghost 1"
 visual = NodePath("Sprite2D")
 archetype = SubResource("Resource_gxl02")
+spawn_effect = SubResource("Resource_8tain")
 ages = false
 despawn_if_out_of_bounds = false
 out_of_bounds_despawn_timer = -1.0
@@ -135,6 +163,7 @@ ghost_points = 1
 sprite = NodePath("../Sprite2D")
 ghost_resource = SubResource("Resource_d0nnj")
 damage_animation = NodePath("../HealthPackage/DamageAnimationComponent")
+leave_effect = SubResource("Resource_asmr0")
 metadata/_custom_type_script = "uid://b63eu1n601g33"
 
 [editable path="Hitbox"]

@@ -515,6 +515,19 @@ func reveal_from(coords: Vector2i) -> void:
 	for tile in border: reveal_cell(tile)
 	end_batch()
 
+## reveals the union of regions reachable from every origin; everything else is hidden
+func reveal_from_many(origins: Array[Vector2i]) -> void:
+	var flooded: Dictionary = {}
+	var border: Dictionary = {}
+	for origin in origins:
+		var result: Array = flood_collect(origin)
+		for t: Vector2 in result[0]: flooded[t] = true
+		for t: Vector2i in result[1]: border[t] = true
+	begin_batch()
+	hide_map()
+	for t in flooded: reveal_cell(t)
+	for t in border: reveal_cell(t)
+	end_batch()
 
 ## Marks every in-bounds cell as dirty and flushes them in a single batched
 ## [signal cells_changed]; used to force a full re-render of the grid

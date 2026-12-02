@@ -17,6 +17,7 @@ const HELD_LABEL_WIDTH: float = 96.0
 const GRAB_TIME: float = 0.12
 const LAND_TIME: float = 0.1
 const TOSS_TIME: float = 0.18
+const PROMPT_GAP: float = 16.0
 
 var index: int = 0
 
@@ -33,6 +34,9 @@ var _arrow: Polygon2D
 var _arrow_outline: Polygon2D
 var _held_icon: TextureRect
 var _held_label: Label
+var _prompt_a: AnimatedSprite # hover
+var _held_a: AnimatedSprite # held
+var _held_b: AnimatedSprite
 
 var _navigate_sound: VoiceProfile = load("uid://ck7gjscvikr5")
 var _activation_sound: VoiceProfile = load("uid://b1cwr2xunjytl")
@@ -80,12 +84,26 @@ func setup(panel: AbilityPanel) -> void:
 	_held_label.visible = false
 	add_child(_held_label)
 
+	_prompt_a = ButtonPrompt.create(&"a")
+	_prompt_a.position = Vector2(dir * PROMPT_GAP, 0) # outward side of the arrow
+	add_child(_prompt_a)
+
+	var held_cx: float = _held_rest.x + AbilityPanel.FRAME_SIZE * 0.5
+	var held_y: float = AbilityPanel.FRAME_SIZE * 0.5 + 18
+	_held_a = ButtonPrompt.create(&"a")
+	_held_a.position = Vector2(held_cx - 8.0, held_y)
+	add_child(_held_a)
+	_held_b = ButtonPrompt.create(&"b")
+	_held_b.position = Vector2(held_cx + 8.0, held_y)
+	add_child(_held_b)
+
 	_update_target()
 	position = _target
 
 
 func _process(delta: float) -> void:
 	position = position.lerp(_target, 1.0 - exp(-SPEED * delta))
+	_refresh_prompts()
 
 
 # ----------------------------------------------
@@ -129,9 +147,9 @@ func handle_input(action: StringName) -> void:
 	match action:
 		&"action_primary":
 			_activate()
-		&"action_secondary":
-			_put_back()
 		&"action_ternary":
+			_put_back()
+		&"action_secondary":
 			_toss()
 
 func _move(step: int) -> void:
@@ -291,3 +309,11 @@ func _release_held() -> void:
 	_held_label.text = ""
 	_set_arrow_visible(true)
 	_panel.clear_hidden_slot()
+
+
+func _refresh_prompts() -> void:
+	var idle: bool = not _busy and _manager_ok()
+	var holding: bool = idle and _is_holding()
+	_prompt_a.visible = idle and not holding and _manager.get_ability(index) != null
+	_held_a.visible = holding
+	_held_b.visible = holding
